@@ -100,9 +100,36 @@ function getRankIcon(rank) {
 window.getRankName = getRankName;
 window.getRankIcon = getRankIcon;
 
-function teamRow(p) {
+function teamRow(p, idx) {
   const pr = p.rank || 0;
-  return '<div class="teamsplit-player-row">' + escapeHtml(p.name) + (pr ? '<span class="teamsplit-rank-tag">' + getRankName(pr) + '</span>' : '') + '</div>';
+  const rankIcon = pr ? '<img class="teamsplit-rank-icon" src="' + getRankIcon(pr) + '" alt="' + getRankName(pr) + '" title="' + getRankName(pr) + '" loading="lazy">' : '';
+  const initial = escapeHtml((p.name || 'P').charAt(0).toUpperCase());
+  return (
+    '<div class="teamsplit-player-row" style="animation-delay:' + (0.18 + (idx || 0) * 0.08) + 's;">' +
+      '<span class="ts-row-avatar">' + initial + '</span>' +
+      rankIcon +
+      '<span class="ts-row-name">' + escapeHtml(p.name) + '</span>' +
+      (pr ? '<span class="teamsplit-rank-tag">' + getRankName(pr) + '</span>' : '') +
+    '</div>'
+  );
+}
+
+function renderTeamSlots(teamArr) {
+  const rows = [];
+  const total = Math.max(5, teamArr.length);
+  for (let i = 0; i < total; i++) {
+    if (teamArr[i]) {
+      rows.push(teamRow(teamArr[i], i));
+    } else {
+      rows.push(
+        '<div class="teamsplit-player-row ts-row-empty">' +
+          '<span class="ts-empty-idx">0' + (i + 1) + '</span>' +
+          '<span class="ts-empty-label">空缺席位</span>' +
+        '</div>'
+      );
+    }
+  }
+  return rows.join('');
 }
 
 // ========== UI 更新 ==========
@@ -113,27 +140,42 @@ function updatePlayerList(players) {
   currentPlayers = players || [];
   const isHost = isCurrentUserHost();
   count.textContent = players.length;
-  if (players.length === 0) {
-    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">👥</div><div class="empty-state-text">还没有人加入<br>分享房间码给好友吧</div></div>';
-    list.style.display = 'flex';
-    list.style.alignItems = 'center';
-    list.style.justifyContent = 'center';
-  } else {
-    list.innerHTML = players.map(function(p) {
+
+  const slots = [];
+  const totalSlots = Math.max(10, players.length);
+  for (let i = 0; i < totalSlots; i++) {
+    const p = players[i];
+    if (p) {
       const cls = p.id === currentPlayerId ? ' self' : '';
       const hostBadge = p.user_id === currentHostUserId ? '<span class="teamsplit-host-badge">房主</span>' : '';
       const pRank = p.rank || 0;
       const rankIcon = pRank ? '<img class="teamsplit-rank-icon" src="' + getRankIcon(pRank) + '" alt="' + getRankName(pRank) + '" title="' + getRankName(pRank) + '" loading="lazy">' : '';
+      const rankText = pRank ? '<span class="ts-slot-rank">' + getRankName(pRank) + '</span>' : '<span class="ts-slot-rank">未设段位</span>';
       let kickBtn = '';
       if (isHost && p.id !== currentPlayerId) {
-        kickBtn = '<button class="teamsplit-kick-btn" data-pid="' + p.id + '" title="踢出玩家">&times;</button>';
+        kickBtn = '<button type="button" class="teamsplit-kick-btn" data-pid="' + p.id + '" title="踢出玩家" aria-label="踢出玩家">&times;</button>';
       }
-      return '<div class="teamsplit-player-chip' + cls + '">' + rankIcon + escapeHtml(p.name) + hostBadge + kickBtn + '</div>';
-    }).join('');
-    list.style.display = '';
-    list.style.alignItems = '';
-    list.style.justifyContent = '';
+      slots.push(
+        '<div class="teamsplit-player-chip' + cls + '">' +
+          '<span class="ts-slot-num">' + String(i + 1).padStart(2, '0') + '</span>' +
+          rankIcon +
+          '<div class="ts-slot-main"><div class="ts-slot-name">' + escapeHtml(p.name) + hostBadge + '</div>' + rankText + '</div>' +
+          kickBtn +
+        '</div>'
+      );
+    } else {
+      slots.push(
+        '<div class="teamsplit-player-chip ts-slot-empty">' +
+          '<span class="ts-slot-num">' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<span class="ts-empty-label">等待玩家加入...</span>' +
+        '</div>'
+      );
+    }
   }
+  list.innerHTML = slots.join('');
+  list.style.display = '';
+  list.style.alignItems = '';
+  list.style.justifyContent = '';
   list.querySelectorAll('.teamsplit-kick-btn').forEach(function(btn) {
     btn.addEventListener('click', function(e) {
       e.stopPropagation();
@@ -156,11 +198,11 @@ function updateHostControls(isHost, playerCount) {
   const randomBtn = document.getElementById('btnDoSplitRandom');
   if (rankBtn) {
     rankBtn.disabled = playerCount < 2 || !isHost;
-    rankBtn.textContent = isHost ? '段位分队 ⚖️' : '仅房主可分队';
+    rankBtn.textContent = isHost ? '段位平衡分队' : '仅房主可分队';
   }
   if (randomBtn) {
     randomBtn.disabled = playerCount < 2 || !isHost;
-    randomBtn.textContent = isHost ? '随机分队 🎲' : '仅房主可分队';
+    randomBtn.textContent = isHost ? '完全随机分队' : '仅房主可分队';
   }
   const resetBtn = document.getElementById('btnResetSplit');
   if (resetBtn) resetBtn.disabled = !isHost;
@@ -476,8 +518,8 @@ function handleRoomChanged(payload) {
       if (split && split.teamA && split.teamB) {
         const ta = document.getElementById('teamAPlayers');
         const tb = document.getElementById('teamBPlayers');
-        if (ta) ta.innerHTML = split.teamA.map(teamRow).join('');
-        if (tb) tb.innerHTML = split.teamB.map(teamRow).join('');
+        if (ta) ta.innerHTML = renderTeamSlots(split.teamA);
+        if (tb) tb.innerHTML = renderTeamSlots(split.teamB);
         // 非房主也要能开内鬼面板：ts_spy_teams 原先只有房主 doSplit 时写过，
         // 其他玩家点「内鬼模式」会被 "请先完成分队" 挡住，永远看不到自己的身份
         // （2026-10-14 静态核对发现，桥接路径功能缺陷之一）。
@@ -554,8 +596,8 @@ async function doSplit(mode) {
     const ta = document.getElementById('teamAPlayers');
     const tb = document.getElementById('teamBPlayers');
     if (!ta || !tb) throw new Error('页面未就绪，请刷新重试');
-    ta.innerHTML = teamA.map(teamRow).join('');
-    tb.innerHTML = teamB.map(teamRow).join('');
+    ta.innerHTML = renderTeamSlots(teamA);
+    tb.innerHTML = renderTeamSlots(teamB);
     showTeamsplitView('result');
     lsSet('ts_last_result', JSON.stringify({ roomCode: currentRoomCode, teamA: teamA, teamB: teamB }));
     lsSet('ts_spy_teams', JSON.stringify({ roomCode: currentRoomCode, teamA: teamA, teamB: teamB }));
@@ -690,8 +732,8 @@ async function initTeamSplitView() {
           const rr = await supabase.from('rooms').select('host_user_id').eq('code', currentRoomCode).single();
           if (rr.data) currentHostUserId = rr.data.host_user_id || null;
         } catch (e) {}
-        document.getElementById('teamAPlayers').innerHTML = parsed.teamA.map(teamRow).join('');
-        document.getElementById('teamBPlayers').innerHTML = parsed.teamB.map(teamRow).join('');
+        document.getElementById('teamAPlayers').innerHTML = renderTeamSlots(parsed.teamA);
+        document.getElementById('teamBPlayers').innerHTML = renderTeamSlots(parsed.teamB);
         showTeamsplitView('result');
         lsRemove('ts_last_result');
         return;

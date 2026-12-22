@@ -1,16 +1,26 @@
 // ---------- 全局变量 ----------
-let mapCount = 1, mapTimer = null, bannedSet = new Set(), toastTimeout = null, mapSpinText = '随机抽取 🎰';
+let mapCount = 1, mapTimer = null, bannedSet = new Set(), toastTimeout = null, mapSpinText = '开始随机选图';
 let agentRole = 'all', agentCount = 1, agentTimer = null, agentMode = 'count', machineSpinning = false;
+let agentLockedList = [];
 let challengeHistory = [];
 let navItems = [], contentLayers = [], mainArea = null;
 let mapCardsRendered = false, agentsRendered = false;
-let mapRevealTimer = null; // drawMaps 收尾揭示的 setTimeout 句柄
-let challengeTimer = null; // spinChallenge 递归 setTimeout 句柄
-let drawerTimer = null;    // 侧边栏抽屉关闭动画句柄
+let mapRevealTimer = null;
+let challengeTimer = null;
+let drawerTimer = null;
+
+// 统一 SVG 职业图标表（零 Emoji）
+const ROLE_SVG = {
+  '决斗者': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M13 3L5.5 10.5M3 13l2.5-2.5M4.5 8.5l3 3M9.5 3H13v3.5"/></svg>',
+  '先锋': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><circle cx="8" cy="8" r="5.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/></svg>',
+  '控场者': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6.2" cy="9.2" r="3.6"/><circle cx="10.2" cy="6.6" r="3.2"/></svg>',
+  '哨卫': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M8 2L3 4.2v3.6c0 3.2 2.1 5.4 5 6.4 2.9-1 5-3.2 5-6.4V4.2L8 2z"/></svg>'
+};
+
+const MAP_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'%3E%3Crect width='320' height='180' fill='%2315232E'/%3E%3Cpath d='M0 90h320M160 0v180' stroke='%23ffffff' stroke-opacity='.07'/%3E%3Crect x='136' y='66' width='48' height='48' fill='none' stroke='%23FF4655' stroke-opacity='.45' stroke-width='2'/%3E%3C/svg%3E";
+const AGENT_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' fill='%2315232E'/%3E%3Ccircle cx='48' cy='38' r='16' fill='%232A3C4C'/%3E%3Cpath d='M22 84c3-16 14-24 26-24s23 8 26 24' fill='%232A3C4C'/%3E%3C/svg%3E";
 
 // 辅助函数：安全读写 localStorage
-// Safari 无痕模式 / 禁用 Cookie / iframe 沙箱下 localStorage 会抛 SecurityError，
-// 该异常若冒泡到 init() 的 try 块会导致其后全部初始化未执行（全站瘫痪）。
 function lsGet(key) {
   try { return localStorage.getItem(key); } catch (e) { return null; }
 }
@@ -21,25 +31,33 @@ function lsRemove(key) {
   try { localStorage.removeItem(key); } catch (e) {}
 }
 
-// ---------- 辅助函数:停止抽奖(清理定时器、恢复按钮)----------
+// ---------- 辅助函数：停止抽奖（清理定时器、恢复按钮）----------
 function stopMapSpin(resetButtons = true) {
-  if (mapTimer) { cancelAnimationFrame(mapTimer); mapTimer = null; }
-  // 收尾揭示的 setTimeout 也要管：否则切模块后它仍会触发，
-  // 把旧结果写进界面并覆盖 mainArea 的背景图
+  if (mapTimer) { clearTimeout(mapTimer); mapTimer = null; }
   if (mapRevealTimer) { clearTimeout(mapRevealTimer); mapRevealTimer = null; }
   if (resetButtons) {
     const s = document.getElementById('btnSpin');
-    if (s) { s.disabled = false; s.textContent = mapSpinText; }
+    if (s) {
+      s.disabled = false;
+      const span = s.querySelector('.btn-tac-text');
+      if (span) span.textContent = mapSpinText;
+      else s.textContent = mapSpinText;
+    }
     document.querySelectorAll('.mc-btn').forEach(b => b.disabled = false);
   }
-  document.querySelectorAll('.map-card').forEach(c => c.classList.remove('highlight','spotlight','loser-fade'));
+  document.querySelectorAll('.map-card').forEach(c => c.classList.remove('highlight', 'spotlight', 'loser-fade'));
 }
 
 function stopAgentSpin(resetButtons = true) {
-  if (agentTimer) { cancelAnimationFrame(agentTimer); agentTimer = null; }
+  if (agentTimer) { clearTimeout(agentTimer); agentTimer = null; }
   if (resetButtons) {
     const s = document.getElementById('btnAgent');
-    if (s) s.disabled = false;
+    if (s) {
+      s.disabled = false;
+      const span = s.querySelector('.btn-tac-text');
+      if (span) span.textContent = '锁定随机特工';
+      else s.textContent = '锁定随机特工';
+    }
     document.querySelectorAll('.ac-btn').forEach(b => b.disabled = false);
   }
   document.querySelectorAll('.agent-card').forEach(c => c.classList.remove('highlight'));
@@ -49,40 +67,43 @@ function stopAgentSpin(resetButtons = true) {
 
 function stopChallenge() {
   machineSpinning = false;
-  // 递归 setTimeout 的句柄也要清：仅翻转布尔值的话，快速切走再回来抽取时
-  // 旧链条的下一次 tick 仍会通过守卫，写入上一轮结果并污染历史记录
   if (challengeTimer) { clearTimeout(challengeTimer); challengeTimer = null; }
   const b = document.getElementById('btnChallengeSpin');
   const t = document.getElementById('challengeText');
   if (b) b.disabled = false;
   if (t && t.className === 'machine-text spinning') {
     t.className = 'machine-text idle';
-    t.textContent = '点击下方按钮 抽取挑战规则';
+    t.textContent = '等待指令 · 点击下方按钮抽取挑战规则';
+    setChallengeStatus('standby');
   }
 }
 
 // 全局吐司提示（支持手动关闭）
 function showToast(msg, duration) {
-  if (duration === undefined) duration = 2000;
+  if (duration === undefined) duration = 2200;
   const t = document.getElementById('globalToast');
   if (!t) return;
   if (toastTimeout) { clearTimeout(toastTimeout); toastTimeout = null; }
-  // 安全：用 textContent 替代 innerHTML，防止 XSS
   t.textContent = '';
+  const dot = document.createElement('span');
+  dot.className = 'toast-bar';
+  t.appendChild(dot);
   const span = document.createElement('span');
   span.textContent = msg;
   t.appendChild(span);
-  const closeBtn = document.createElement('span');
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
   closeBtn.className = 'toast-close';
-  closeBtn.textContent = '✕';
+  closeBtn.setAttribute('aria-label', '关闭提示');
+  closeBtn.textContent = '×';
   closeBtn.addEventListener('click', hideToast);
   t.appendChild(closeBtn);
-  t.style.opacity = '1';
-  toastTimeout = setTimeout(() => { t.style.opacity = '0'; toastTimeout = null; }, duration);
+  t.classList.add('visible');
+  toastTimeout = setTimeout(() => { hideToast(); }, duration);
 }
 function hideToast() {
   const t = document.getElementById('globalToast');
-  if (t) t.style.opacity = '0';
+  if (t) t.classList.remove('visible');
   if (toastTimeout) { clearTimeout(toastTimeout); toastTimeout = null; }
 }
 
@@ -91,13 +112,13 @@ function switchModule(mod) {
   stopMapSpin(true);
   stopAgentSpin(true);
   stopChallenge();
-  // 退订上一个模块的 Realtime 频道，避免连接泄漏（遗留 #7）
   if (typeof window.cleanupTeamSplitChannel === 'function') window.cleanupTeamSplitChannel();
   if (typeof window.cleanupSpyChannel === 'function') window.cleanupSpyChannel();
   // 内鬼模式 & 内战分队 需登录
   if ((mod === 'spy' || mod === 'teamsplit') && !window._currentUser) {
-    if (typeof toggleAuthOverlay === 'function') toggleAuthOverlay();
-    window.showToast && window.showToast('请先登录', 2000);
+    if (typeof window.openAuthModal === 'function') window.openAuthModal('signin');
+    else if (typeof toggleAuthOverlay === 'function') toggleAuthOverlay();
+    window.showToast && window.showToast('请先登录账号以进入线上房间', 2200);
     return;
   }
   navItems.forEach(i => {
@@ -106,19 +127,17 @@ function switchModule(mod) {
     if (active) i.setAttribute('aria-current', 'page');
     else i.removeAttribute('aria-current');
   });
-  // 模块切换：直接切换，不额外做淡出淡入（CSS 已有 moduleFadeIn 入场动画）
   contentLayers.forEach(l => {
     if (l.style.display !== 'none') l.style.display = 'none';
   });
   const tl = document.getElementById('module-' + mod);
   if (tl) tl.style.display = '';
-  if (mod === 'home') {
-    mainArea.classList.add('homepage');
-  } else {
-    mainArea.classList.remove('homepage');
+  if (mainArea) {
+    mainArea.classList.toggle('homepage', mod === 'home');
+    mainArea.classList.toggle('spy-atmosphere', mod === 'spy');
   }
-  // 移动端：选完模块后关闭抽屉
-  if (window.innerWidth <= 768) closeNavDrawer();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (window.innerWidth <= 960) closeNavDrawer();
   if (mod === 'wheel') { if (!mapCardsRendered) { renderMapCards(); mapCardsRendered = true; } }
   else if (mod === 'agent') { if (!agentsRendered) { renderAgents(); agentsRendered = true; } }
   else if (mod === 'teamsplit') initTeamSplitView();
@@ -128,11 +147,11 @@ function switchModule(mod) {
 
 // ---------- 地图模块 ----------
 function initMapUI() {
-  document.querySelectorAll('.mc-btn').forEach(b => b.addEventListener('click', function(e) {
+  document.querySelectorAll('.mc-btn').forEach(b => b.addEventListener('click', function() {
     if (this.disabled) return;
     document.querySelectorAll('.mc-btn').forEach(x => x.classList.remove('active'));
     this.classList.add('active');
-    mapCount = parseInt(this.dataset.count);
+    mapCount = parseInt(this.dataset.count, 10);
   }));
 }
 
@@ -140,9 +159,20 @@ function renderMapCards() {
   stopMapSpin(true);
   const c = document.getElementById('mapCards');
   if (!c) return;
-  c.innerHTML = maps.map(m => {
+  c.innerHTML = maps.map((m, idx) => {
     const b = bannedSet.has(m.en);
-    return `<div class="map-card${b ? ' banned' : ''}" data-map="${m.en}" style="background-image: url(${m.img}); background-color:#1e2d3d;" onclick="toggleBanMap('${m.en}')"><div class="mc-label">${m.cn}</div><img src="${m.img}" style="display:none" onerror="this.closest('.map-card').style.backgroundImage='none'"></div>`;
+    const num = String(idx + 1).padStart(2, '0');
+    return (
+      `<div class="map-card${b ? ' banned' : ''}" data-map="${m.en}" role="button" tabindex="0" aria-pressed="${b}" onclick="toggleBanMap('${m.en}')">` +
+        `<div class="map-card-media skeleton-box">` +
+          `<img src="${m.img}" alt="${m.cn} ${m.en}" loading="lazy" decoding="async" onload="this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')" onerror="this.src='${MAP_FALLBACK_SVG}';this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')">` +
+        `</div>` +
+        `<div class="map-card-scrim"></div>` +
+        `<div class="map-card-top"><span class="map-card-idx">${num}</span><span class="map-card-state" translate="no">${b ? 'BANNED' : 'ACTIVE'}</span></div>` +
+        `<div class="map-ban-overlay" aria-hidden="true"><div class="map-ban-slash"></div><span class="map-ban-stamp" translate="no">BAN</span></div>` +
+        `<div class="map-card-info"><div class="mc-label">${m.cn}</div><div class="mc-en" translate="no">${m.en.toUpperCase()}</div></div>` +
+      `</div>`
+    );
   }).join('');
   updateBanStatus();
   const r = document.getElementById('btnResetBan');
@@ -150,8 +180,15 @@ function renderMapCards() {
 }
 
 function updateBanStatus() {
+  const banned = bannedSet.size;
+  const avail = Math.max(0, maps.length - banned);
   const e = document.getElementById('banCount');
-  if (e) e.textContent = `已Ban ${bannedSet.size}/${maps.length} 张`;
+  if (e) e.textContent = `已禁用 ${banned} / ${maps.length}`;
+  const a = document.getElementById('availMapCount');
+  if (a) {
+    a.textContent = `${avail} 张`;
+    a.classList.toggle('veto-val-warn', avail === 0);
+  }
 }
 
 function resetBans() {
@@ -160,11 +197,18 @@ function resetBans() {
   renderMapCards();
 }
 
-function toggleBanMap(e) {
-  if (bannedSet.has(e)) bannedSet.delete(e); else bannedSet.add(e);
+function toggleBanMap(en) {
+  if (mapTimer || mapRevealTimer) return;
+  if (bannedSet.has(en)) bannedSet.delete(en); else bannedSet.add(en);
   updateBanStatus();
-  const c = document.querySelector(`.map-card[data-map="${e}"]`);
-  if (c) c.classList.toggle('banned', bannedSet.has(e));
+  const c = document.querySelector(`.map-card[data-map="${en}"]`);
+  if (c) {
+    const isBanned = bannedSet.has(en);
+    c.classList.toggle('banned', isBanned);
+    c.setAttribute('aria-pressed', String(isBanned));
+    const st = c.querySelector('.map-card-state');
+    if (st) st.textContent = isBanned ? 'BANNED' : 'ACTIVE';
+  }
 }
 
 function shuffleArray(a) {
@@ -178,75 +222,78 @@ function shuffleArray(a) {
 
 function drawMaps() {
   const b = document.getElementById('btnSpin');
-  if (b) mapSpinText = b.textContent;
-  if (b.disabled) return;
+  if (!b || b.disabled) return;
   const p = maps.filter(m => !bannedSet.has(m.en));
-  if (p.length === 0) { showToast('所有地图都被 Ban 了，请先解禁一些 🙏', 2500); return; }
+  if (p.length === 0) { showToast('所有地图均已被禁用，请先点击地图恢复或重置', 2500); return; }
   const n = Math.min(mapCount, p.length);
   b.disabled = true;
+  const btnSpan = b.querySelector('.btn-tac-text');
+  if (btnSpan) btnSpan.textContent = '地图筛选中...';
   document.querySelectorAll('.mc-btn').forEach(x => x.disabled = true);
   const rd = document.getElementById('mapResults');
-  if (rd) rd.innerHTML = '';
-  document.querySelectorAll('.map-card').forEach(c => { c.classList.remove('highlight','spotlight','loser-fade'); });
-  const dur = 1500, tickMs = 80;
-  let st, lastTick = -tickMs;
-  function tick(now) {
-    if (!mapTimer) return;
-    if (!st) st = now;
-    if (now - lastTick < tickMs) { mapTimer = requestAnimationFrame(tick); return; }
-    lastTick = now;
-    const el = now - st;
+  if (rd) { rd.innerHTML = ''; rd.classList.remove('has-results'); }
+  document.querySelectorAll('.map-card').forEach(c => c.classList.remove('highlight', 'spotlight', 'loser-fade'));
+
+  const winners = shuffleArray(p).slice(0, n);
+  const activeCards = Array.from(document.querySelectorAll('.map-card:not(.banned)'));
+  const totalSteps = 16;
+  let step = 0;
+
+  function stepTick() {
     document.querySelectorAll('.map-card').forEach(c => c.classList.remove('highlight'));
-    const cs = Array.from(document.querySelectorAll('.map-card:not(.banned)'));
-    if (cs.length) {
-      const ip = shuffleArray([...Array(cs.length).keys()]);
-      for (let j = 0; j < Math.min(n, cs.length); j++) cs[ip[j]].classList.add('highlight');
+    if (activeCards.length) {
+      const picks = shuffleArray([...Array(activeCards.length).keys()]).slice(0, Math.min(n, activeCards.length));
+      picks.forEach(idx => activeCards[idx].classList.add('highlight'));
     }
-    if (el >= dur) {
+    step++;
+    if (step < totalSteps) {
+      const delay = Math.round(55 + Math.pow(step / totalSteps, 2.2) * 140);
+      mapTimer = setTimeout(stepTick, delay);
+    } else {
       mapTimer = null;
-      const sw = shuffleArray(p);
-      const w = sw.slice(0, n);
       document.querySelectorAll('.map-card').forEach(c => c.classList.remove('highlight'));
-      // 仪式：先让所有非选中地图淡出，再让选中地图聚光灯
-      const losers = Array.from(document.querySelectorAll('.map-card:not(.banned)')).filter(c => !w.some(x => x.en === c.dataset.map));
+      const losers = activeCards.filter(c => !winners.some(x => x.en === c.dataset.map));
       losers.forEach(c => c.classList.add('loser-fade'));
-      w.forEach(x => { const c = document.querySelector(`.map-card[data-map="${x.en}"]`); if (c) { c.classList.remove('loser-fade'); c.classList.add('spotlight'); } });
-      // 延迟揭晓结果卡片，预加载背景图。
-      // 句柄存入 mapRevealTimer，使 stopMapSpin / switchModule 能取消它——
-      // 否则抽取完成瞬间再抽一次会被上一轮结果覆盖，切模块则会被篡改背景图。
+      winners.forEach(x => {
+        const c = document.querySelector(`.map-card[data-map="${x.en}"]`);
+        if (c) { c.classList.remove('loser-fade'); c.classList.add('spotlight'); }
+      });
+      if (btnSpan) btnSpan.textContent = '战局锁定中...';
       mapRevealTimer = setTimeout(() => {
         mapRevealTimer = null;
-        w.forEach(x => { const c = document.querySelector(`.map-card[data-map="${x.en}"]`); if (c) c.classList.remove('spotlight'); });
-        if (w.length) { 
-          // 预加载背景图
-          const bgImg = new Image();
-          bgImg.onload = () => { if (mainArea) mainArea.style.backgroundImage = `url(${w[0].img})`; showMapResults(w); };
-          // V4.5.24 图片拉不到时清除内联背景，回退到 CSS 内置渐变（避免空白）
-          bgImg.onerror = () => { if (mainArea) mainArea.style.backgroundImage = ''; showMapResults(w); };
-          bgImg.src = w[0].img;
-        }
-        // 结果真正渲染后再解锁按钮：此前在 setTimeout 之前解锁，
-        // 允许用户在 800ms 空窗内重抽，导致两轮动画互相覆盖
+        showMapResults(winners);
         b.disabled = false;
-        b.textContent = mapSpinText;
+        if (btnSpan) btnSpan.textContent = mapSpinText;
         document.querySelectorAll('.mc-btn').forEach(x => x.disabled = false);
-      }, 800);
-      if (b) b.textContent = '揭晓中...';
-    } else {
-      mapTimer = requestAnimationFrame(tick);
+      }, 520);
     }
   }
-  mapTimer = requestAnimationFrame(tick);
+  stepTick();
 }
 
 function showMapResults(w) {
   const c = document.getElementById('mapResults');
   if (!c) return;
-  c.innerHTML = w.map(m => `<div class="map-result-card" data-map="${m.en}" style="background-image:url(${m.img});background-color:#1e2d3d;"><div class="mr-label">🎉 ${m.cn} (${m.en})</div></div>`).join('');
-  // 触发入场动画
+  const isSingle = w.length === 1;
+  c.classList.add('has-results');
+  c.innerHTML =
+    `<div class="map-result-head">` +
+      `<div class="mr-head-left"><span class="status-dot"></span><span class="mr-kicker">MATCH MAP LOCKED // ${w.length} ${isSingle ? 'MAP' : 'MAPS'}</span></div>` +
+      `<button type="button" class="btn-tac-sm" onclick="drawMaps()">重新抽取</button>` +
+    `</div>` +
+    `<div class="map-result-grid${isSingle ? ' is-single' : ''}">` +
+      w.map((m, i) => (
+        `<div class="map-result-card" data-map="${m.en}">` +
+          `<img src="${m.img}" alt="${m.cn}" loading="eager" onerror="this.src='${MAP_FALLBACK_SVG}'">` +
+          `<div class="mr-scrim"></div>` +
+          `<div class="mr-badge" translate="no">MAP 0${i + 1}</div>` +
+          `<div class="mr-info"><div class="mr-en" translate="no">${m.en.toUpperCase()}</div><div class="mr-label">${m.cn}</div></div>` +
+        `</div>`
+      )).join('') +
+    `</div>`;
   requestAnimationFrame(() => {
     c.querySelectorAll('.map-result-card').forEach((e, i) => {
-      setTimeout(() => e.classList.add('show'), i * 120);
+      setTimeout(() => e.classList.add('show'), i * 100);
     });
   });
 }
@@ -260,11 +307,11 @@ function initAgentUI() {
     resetAgentMode();
     renderAgents();
   }));
-  document.querySelectorAll('.ac-btn').forEach(b => b.addEventListener('click', function(e) {
+  document.querySelectorAll('.ac-btn').forEach(b => b.addEventListener('click', function() {
     if (this.disabled) return;
     document.querySelectorAll('.ac-btn').forEach(x => x.classList.remove('active'));
     this.classList.add('active');
-    agentCount = parseInt(this.dataset.count);
+    agentCount = parseInt(this.dataset.count, 10);
     agentMode = 'count';
     syncChampionButton();
   }));
@@ -274,11 +321,9 @@ function initAgentUI() {
     agentMode = agentMode === 'champion' ? 'count' : 'champion';
     const btns = document.querySelectorAll('.ac-btn');
     if (agentMode === 'champion') {
-      btns.forEach(b => b.classList.remove('active'));
+      btns.forEach(x => x.classList.remove('active'));
     } else {
-      // 切回 count 模式：恢复与 agentCount 匹配的高亮，
-      // 否则界面无任何数量按钮被选中，用户无法得知将抽几人
-      btns.forEach(b => b.classList.toggle('active', +b.dataset.count === agentCount));
+      btns.forEach(x => x.classList.toggle('active', +x.dataset.count === agentCount));
     }
     syncChampionButton();
   });
@@ -304,73 +349,178 @@ function getChampionCompWinners() {
   ];
 }
 
+function renderAgentSpotlight(a, isLocked) {
+  const box = document.getElementById('agentResults');
+  if (!box || !a) return;
+  const portraitUrl = `${VALORANT_API}/agents/${a.id}/fullportrait.png`;
+  const iconUrl = `${VALORANT_API}/agents/${a.id}/displayicon.png`;
+  const roleSvg = ROLE_SVG[a.role] || '';
+  const tagHtml = a.entryTag ? `<span class="spot-entry-tag">${a.entryTag}</span>` : '';
+  box.innerHTML =
+    `<div class="agent-spotlight-card${isLocked ? ' is-locked' : ''}" style="--role-accent:${a.rc}">` +
+      `<div class="spot-bg-en" aria-hidden="true" translate="no">${a.en.toUpperCase()}</div>` +
+      `<div class="spot-top">` +
+        `<span class="spot-status" translate="no">${isLocked ? '<span class="status-dot"></span>AGENT LOCKED' : 'AGENT PREVIEW'}</span>` +
+        `<span class="spot-role-badge">${roleSvg}<span>${a.role}</span></span>` +
+      `</div>` +
+      `<div class="spot-portrait-wrap skeleton-box">` +
+        `<img class="spot-portrait" src="${portraitUrl}" alt="${a.cn} ${a.en}" decoding="async" onload="this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')" onerror="this.onerror=null;this.src='${iconUrl}';this.classList.add('is-icon-fallback','loaded');this.parentElement.classList.remove('skeleton-box')">` +
+      `</div>` +
+      `<div class="spot-bottom">` +
+        `<div class="spot-en" translate="no">${a.en.toUpperCase()}</div>` +
+        `<div class="spot-name-row"><span class="spot-cn">${a.cn}</span>${tagHtml}</div>` +
+      `</div>` +
+    `</div>`;
+}
+
 function renderAgents() {
   stopAgentSpin(true);
   const p = getAgentPool();
   const c = document.getElementById('agentGrid');
   if (!c) return;
-  const d = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="48" height="48"%3E%3Crect width="48" height="48" fill="%231e2d3d"/%3E%3C/svg%3E';
-  c.innerHTML = p.map(a => `<div class="agent-card" data-agent-id="${a.id}"><img src="${VALORANT_API}/agents/${a.id}/displayicon.png" alt="${a.cn}" loading="lazy" onerror="this.src='${d}'"><div class="agent-name"><span class="agent-role-dot" style="background:${a.rc}"></span>${a.cn}</div></div>`).join('');
+  c.innerHTML = p.map(a => (
+    `<div class="agent-card" data-agent-id="${a.id}" role="button" tabindex="0" title="${a.cn} · ${a.role}" style="--role-accent:${a.rc}">` +
+      `<div class="agent-avatar-wrap skeleton-box">` +
+        `<img src="${VALORANT_API}/agents/${a.id}/displayicon.png" alt="${a.cn}" loading="lazy" decoding="async" onload="this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')" onerror="this.src='${AGENT_FALLBACK_SVG}';this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')">` +
+      `</div>` +
+      `<div class="agent-name"><span class="agent-role-dot" style="background:${a.rc}"></span><span>${a.cn}</span></div>` +
+    `</div>`
+  )).join('');
+
+  c.querySelectorAll('.agent-card').forEach(card => {
+    const id = card.dataset.agentId;
+    const target = p.find(x => x.id === id);
+    if (!target) return;
+    card.addEventListener('click', () => {
+      if (agentTimer) return;
+      c.querySelectorAll('.agent-card').forEach(el => el.classList.remove('previewing'));
+      card.classList.add('previewing');
+      renderAgentSpotlight(target, false);
+    });
+    card.addEventListener('mouseenter', () => {
+      if (agentTimer || agentLockedList.length > 0) return;
+      renderAgentSpotlight(target, false);
+    });
+  });
+
+  if (p.length) {
+    renderAgentSpotlight(p[0], false);
+  }
   syncChampionButton();
 }
 
-function showAgentResults(l) {
-  const c = document.getElementById('agentResults');
-  if (!c) return;
-  c.innerHTML = l.map(a => `<div class="agent-result-card" data-agent-id="${a.id}"><img src="${VALORANT_API}/agents/${a.id}/displayicon.png"><div><div class="ar-name">${a.cn} (${a.en})</div><div class="ar-meta"><div class="ar-role"><span class="agent-role-dot" style="background:${a.rc}"></span>${a.role}</div></div></div></div>`).join('');
-  setTimeout(() => {
-    l.forEach((a, i) => {
-      setTimeout(() => {
-        const e = c.querySelector(`[data-agent-id="${a.id}"]`);
-        if (e) e.classList.add('show');
-      }, i * 120);
+function showAgentResults(list, isChampion) {
+  agentLockedList = list;
+  const rosterEl = document.getElementById('agentRosterStage');
+  if (list.length > 0) {
+    renderAgentSpotlight(list[0], true);
+  }
+  if (!rosterEl) return;
+  if (list.length <= 1) {
+    rosterEl.style.display = 'none';
+    rosterEl.innerHTML = '';
+    return;
+  }
+  rosterEl.style.display = '';
+  rosterEl.innerHTML =
+    `<div class="roster-head">` +
+      `<div class="mr-head-left"><span class="status-dot"></span><span class="mr-kicker" translate="no">${isChampion ? 'CHAMPION COMP // 5-AGENT LINEUP' : 'SQUAD LOCKED // ' + list.length + ' AGENTS'}</span></div>` +
+      `<div class="roster-head-right"><span class="roster-tip">点击任意特工可在右侧查看完整立绘</span><button type="button" class="btn-tac-sm" onclick="randomAgent()">重新抽取</button></div>` +
+    `</div>` +
+    `<div class="roster-grid roster-cols-${list.length}">` +
+      list.map((a, idx) => (
+        `<div class="roster-card" data-agent-id="${a.id}" style="--role-accent:${a.rc};animation-delay:${idx * 70}ms" role="button" tabindex="0">` +
+          `<div class="roster-portrait-wrap skeleton-box">` +
+            `<img src="${VALORANT_API}/agents/${a.id}/fullportrait.png" alt="${a.cn}" loading="eager" onload="this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')" onerror="this.onerror=null;this.src='${VALORANT_API}/agents/${a.id}/displayicon.png';this.classList.add('is-icon-fallback','loaded');this.parentElement.classList.remove('skeleton-box')">` +
+          `</div>` +
+          `<div class="roster-scrim"></div>` +
+          `<div class="roster-info">` +
+            `<div class="roster-role">${ROLE_SVG[a.role] || ''}<span>${a.role}${a.entryTag ? ' · ' + a.entryTag : ''}</span></div>` +
+            `<div class="roster-cn">${a.cn}</div>` +
+            `<div class="roster-en" translate="no">${a.en.toUpperCase()}</div>` +
+          `</div>` +
+        `</div>`
+      )).join('') +
+    `</div>`;
+  rosterEl.querySelectorAll('.roster-card').forEach(el => {
+    el.addEventListener('click', () => {
+      const a = list.find(x => x.id === el.dataset.agentId);
+      if (a) renderAgentSpotlight(a, true);
     });
-  }, 50);
+  });
 }
 
 function randomAgent() {
   const b = document.getElementById('btnAgent');
-  if (b.disabled) return;
+  if (!b || b.disabled) return;
   const p = getAgentPool();
   const cc = agentRole === 'all' && agentMode === 'champion';
   if (!cc && !p.length) return;
   const n = cc ? 5 : Math.min(agentCount, p.length);
   const w = cc ? getChampionCompWinners() : shuffleArray(p).slice(0, n);
   b.disabled = true;
+  const btnSpan = b.querySelector('.btn-tac-text');
+  if (btnSpan) btnSpan.textContent = '特工匹配中...';
   document.querySelectorAll('.ac-btn').forEach(x => x.disabled = true);
   const cb = document.getElementById('btnChampionComp');
   if (cb) cb.disabled = true;
-  document.querySelectorAll('.agent-card').forEach(c => c.classList.remove('highlight'));
-  const dur = 1200, tickMs = 80;
-  let st, lastTick = -tickMs;
-  function tick(now) {
-    if (!agentTimer) return;
-    if (!st) st = now;
-    if (now - lastTick < tickMs) { agentTimer = requestAnimationFrame(tick); return; }
-    lastTick = now;
-    const el = now - st;
-    document.querySelectorAll('.agent-card').forEach(c => c.classList.remove('highlight'));
-    const cs = document.querySelectorAll('.agent-card');
-    if (cs.length) {
-      const ip = shuffleArray([...Array(cs.length).keys()]);
-      for (let j = 0; j < Math.min(n, cs.length); j++) cs[ip[j]].classList.add('highlight');
+  document.querySelectorAll('.agent-card').forEach(c => c.classList.remove('highlight', 'previewing'));
+
+  const cards = Array.from(document.querySelectorAll('.agent-card'));
+  const totalSteps = 16;
+  let step = 0;
+
+  function stepTick() {
+    cards.forEach(c => c.classList.remove('highlight'));
+    if (cards.length) {
+      const picks = shuffleArray([...Array(cards.length).keys()]).slice(0, Math.min(n, cards.length));
+      picks.forEach(idx => cards[idx].classList.add('highlight'));
+      const firstId = cards[picks[0]].dataset.agentId;
+      const previewObj = p.find(x => x.id === firstId);
+      if (previewObj) renderAgentSpotlight(previewObj, false);
     }
-    if (el >= dur) {
+    step++;
+    if (step < totalSteps) {
+      const delay = Math.round(45 + Math.pow(step / totalSteps, 2.3) * 135);
+      agentTimer = setTimeout(stepTick, delay);
+    } else {
       agentTimer = null;
-      document.querySelectorAll('.agent-card').forEach(c => c.classList.remove('highlight'));
-      w.forEach(x => { const c = document.querySelector(`.agent-card[data-agent-id="${x.id}"]`); if (c) c.classList.add('highlight'); });
-      showAgentResults(w);
+      cards.forEach(c => c.classList.remove('highlight'));
+      w.forEach(x => {
+        const c = document.querySelector(`.agent-card[data-agent-id="${x.id}"]`);
+        if (c) c.classList.add('highlight');
+      });
+      showAgentResults(w, cc);
       b.disabled = false;
+      if (btnSpan) btnSpan.textContent = '锁定随机特工';
       document.querySelectorAll('.ac-btn').forEach(x => x.disabled = false);
       if (cb) cb.disabled = false;
-    } else {
-      agentTimer = requestAnimationFrame(tick);
     }
   }
-  agentTimer = requestAnimationFrame(tick);
+  stepTick();
 }
 
-// ---------- 内战转盘模块 ----------
+// ---------- 内战挑战终端 ----------
+function setChallengeStatus(state, protocolNum) {
+  const badge = document.getElementById('challengeStatusBadge');
+  const txt = document.getElementById('challengeStatusText');
+  const pid = document.getElementById('challengeProtocolId');
+  const frame = document.getElementById('machineFrame');
+  if (badge) {
+    badge.className = 'machine-status status-' + state;
+  }
+  if (txt) {
+    txt.textContent = state === 'rolling' ? 'ROLLING' : (state === 'locked' ? 'LOCKED' : 'STANDBY');
+  }
+  if (pid && protocolNum !== undefined) {
+    pid.textContent = protocolNum === null ? '#--' : '#' + String(protocolNum).padStart(2, '0');
+  }
+  if (frame) {
+    frame.classList.toggle('is-locked', state === 'locked');
+    frame.classList.toggle('is-rolling', state === 'rolling');
+  }
+}
+
 function spinChallenge() {
   if (machineSpinning) return;
   machineSpinning = true;
@@ -378,25 +528,34 @@ function spinChallenge() {
   const t = document.getElementById('challengeText');
   if (b) b.disabled = true;
   if (t) t.className = 'machine-text spinning';
+  setChallengeStatus('rolling');
+
   const ti = Math.floor(Math.random() * challengeRules.length);
-  const td = 1000 + Math.random() * 300;
-  const maxDuration = 5000; // 超时保护：防止动画无限循环
+  const td = 1150 + Math.random() * 250;
+  const maxDuration = 5000;
   const st = performance.now();
   let li = -1;
-  function easeOut(t) { return 1 - Math.pow(1 - t, 4); }
+  function easeOut(x) { return 1 - Math.pow(1 - x, 4); }
+
   function tick(now) {
     if (!machineSpinning) return;
     const el = now - st;
     const pg = Math.min(el / td, 1);
-    const iv = 30 + easeOut(pg) * 120;
+    const iv = 32 + easeOut(pg) * 135;
     const ci = (li + 1 + Math.floor(Math.random() * 3)) % challengeRules.length;
     if (t) t.textContent = challengeRules[ci];
+    setChallengeStatus('rolling', ci + 1);
     li = ci;
-    if (el < maxDuration && pg < 1) challengeTimer = setTimeout(() => { challengeTimer = null; requestAnimationFrame(tick); }, iv);
-    else {
+    if (el < maxDuration && pg < 1) {
+      challengeTimer = setTimeout(() => { challengeTimer = null; requestAnimationFrame(tick); }, iv);
+    } else {
       if (el >= maxDuration) showToast('抽取超时，请重试', 2000);
-      if (t) { t.textContent = challengeRules[ti]; t.className = 'machine-text result'; }
-      challengeHistory.unshift(challengeRules[ti]);
+      if (t) {
+        t.textContent = challengeRules[ti];
+        t.className = 'machine-text result';
+      }
+      setChallengeStatus('locked', ti + 1);
+      challengeHistory.unshift({ id: ti + 1, text: challengeRules[ti] });
       if (challengeHistory.length > 20) challengeHistory.pop();
       updateChallengeCount();
       showChallengeHistory();
@@ -409,26 +568,35 @@ function spinChallenge() {
 
 function updateChallengeCount() {
   const e = document.getElementById('challengeCount');
-  if (e) e.textContent = challengeHistory.length > 0 ? '已抽取 ' + challengeHistory.length + ' 次' : '';
+  if (e) e.textContent = challengeHistory.length > 0 ? `已抽取 ${challengeHistory.length} 次` : '尚未抽取';
+  const poolEl = document.getElementById('challengePoolCount');
+  if (poolEl) poolEl.textContent = `规则库 ${challengeRules.length} 条`;
 }
 
 function showChallengeHistory() {
+  const wrap = document.getElementById('challengeHistoryWrap');
   const c = document.getElementById('challengeHistory');
   if (!c) return;
-  c.innerHTML = challengeHistory.map((r, i) => '<div class="history-chip' + (i === 0 ? ' latest' : '') + '">' + r + '</div>').join('');
-  requestAnimationFrame(() => c.querySelectorAll('.history-chip').forEach((e, i) => setTimeout(() => e.classList.add('show'), i * 50)));
+  if (wrap) wrap.style.display = challengeHistory.length > 0 ? '' : 'none';
+  c.innerHTML = challengeHistory.map((item, i) => {
+    const num = '#' + String(item.id).padStart(2, '0');
+    return `<div class="history-chip${i === 0 ? ' latest' : ''}"><span class="hc-id">${num}</span><span class="hc-text">${item.text}</span></div>`;
+  }).join('');
+  requestAnimationFrame(() => c.querySelectorAll('.history-chip').forEach((e, i) => setTimeout(() => e.classList.add('show'), i * 35)));
 }
 
 function initChallengeMachine() {
   machineSpinning = false;
   if (challengeHistory.length > 0) {
     const t = document.getElementById('challengeText');
-    if (t) { t.textContent = challengeHistory[0]; t.className = 'machine-text result'; }
+    if (t) { t.textContent = challengeHistory[0].text; t.className = 'machine-text result'; }
+    setChallengeStatus('locked', challengeHistory[0].id);
     showChallengeHistory();
     updateChallengeCount();
   } else {
     const t = document.getElementById('challengeText');
-    if (t) { t.textContent = '点击下方按钮 抽取挑战规则'; t.className = 'machine-text idle'; }
+    if (t) { t.textContent = '等待指令 · 点击下方按钮抽取挑战规则'; t.className = 'machine-text idle'; }
+    setChallengeStatus('standby', null);
     updateChallengeCount();
   }
 }
@@ -438,10 +606,11 @@ let navHamburger = null, navDrawerOverlay = null;
 
 function openNavDrawer() {
   if (!navHamburger) return;
-  // 清除待执行的关闭动画，否则 300ms 内重开抽屉会被残留的定时器置为 display:none
   if (drawerTimer) { clearTimeout(drawerTimer); drawerTimer = null; }
   document.body.classList.add('drawer-open');
   navHamburger.setAttribute('aria-expanded', 'true');
+  const drawer = document.getElementById('mobileDrawer');
+  if (drawer) drawer.setAttribute('aria-hidden', 'false');
   navDrawerOverlay.style.display = 'block';
   requestAnimationFrame(() => navDrawerOverlay.classList.add('open'));
 }
@@ -449,44 +618,44 @@ function closeNavDrawer() {
   if (!navHamburger) return;
   document.body.classList.remove('drawer-open');
   navHamburger.setAttribute('aria-expanded', 'false');
+  const drawer = document.getElementById('mobileDrawer');
+  if (drawer) drawer.setAttribute('aria-hidden', 'true');
   navDrawerOverlay.classList.remove('open');
-  drawerTimer = setTimeout(() => { navDrawerOverlay.style.display = 'none'; drawerTimer = null; }, 300);
+  drawerTimer = setTimeout(() => { navDrawerOverlay.style.display = 'none'; drawerTimer = null; }, 220);
 }
 function toggleNavDrawer() {
   if (document.body.classList.contains('drawer-open')) closeNavDrawer();
   else openNavDrawer();
 }
+
+// ---------- 深浅主题切换（默认深色电竞风）----------
+function setThemeClass(useDark) {
+  document.documentElement.classList.toggle('theme-dark', useDark);
+  document.documentElement.classList.toggle('theme-light', !useDark);
+  updateThemeToggleLabel();
+}
+
 function applyThemeFromStorage() {
   const s = lsGet('ui-theme');
-  const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-  // 无本地偏好时跟随系统（此前 d 被计算却从未使用，导致恒强制暗色）
-  const useDark = s ? s === 'dark' : !!(mq && mq.matches);
-  document.documentElement.classList.toggle('theme-dark', useDark);
-  updateThemeToggleLabel();
-  // 用户运行中切换系统主题时跟随（仅当用户未手动指定过）
-  if (mq && typeof mq.addEventListener === 'function') {
-    mq.addEventListener('change', function(e) {
-      if (lsGet('ui-theme')) return;
-      document.documentElement.classList.toggle('theme-dark', e.matches);
-      updateThemeToggleLabel();
-    });
-  }
+  const useDark = s ? s === 'dark' : true;
+  setThemeClass(useDark);
 }
 
 function toggleTheme() {
-  const d = !document.documentElement.classList.contains('theme-dark');
-  document.documentElement.classList.toggle('theme-dark', d);
-  lsSet('ui-theme', d ? 'dark' : 'light');
-  updateThemeToggleLabel();
+  const nextDark = !document.documentElement.classList.contains('theme-dark');
+  setThemeClass(nextDark);
+  lsSet('ui-theme', nextDark ? 'dark' : 'light');
 }
 
 function updateThemeToggleLabel() {
   const b = document.getElementById('themeToggle');
   if (!b) return;
   const isDark = document.documentElement.classList.contains('theme-dark');
+  b.setAttribute('title', isDark ? '切换到浅色模式' : '切换到深色模式');
+  b.setAttribute('aria-label', isDark ? '切换到浅色模式' : '切换到深色模式');
   b.innerHTML = isDark
-    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
-    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>';
 }
 
 async function init() {
@@ -495,16 +664,11 @@ async function init() {
     const tb = document.getElementById('themeToggle');
     if (tb) tb.addEventListener('click', toggleTheme);
 
-    // 移动端汉堡菜单
     navHamburger = document.getElementById('navHamburger');
     navDrawerOverlay = document.getElementById('navDrawerOverlay');
-    if (navHamburger) {
-      navHamburger.addEventListener('click', toggleNavDrawer);
-    }
-    if (navDrawerOverlay) {
-      navDrawerOverlay.addEventListener('click', closeNavDrawer);
-    }
-    // ESC 关闭抽屉
+    if (navHamburger) navHamburger.addEventListener('click', toggleNavDrawer);
+    if (navDrawerOverlay) navDrawerOverlay.addEventListener('click', closeNavDrawer);
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && document.body.classList.contains('drawer-open')) {
         closeNavDrawer();
@@ -514,44 +678,35 @@ async function init() {
     navItems = Array.from(document.querySelectorAll('.nav-item'));
     contentLayers = Array.from(document.querySelectorAll('.content-layer'));
     mainArea = document.getElementById('mainArea');
-    
-    // DOM 就绪检测：关键元素缺失时中断初始化并提示
+
     if (!mainArea) {
       console.error('初始化失败: mainArea DOM 元素不存在');
-      const toast = document.getElementById('globalToast');
-      if (toast) { toast.textContent = '页面初始化失败，请刷新重试'; toast.style.opacity = '1'; }
       return;
     }
     initAgentUI();
     initMapUI();
     navItems.forEach(i => i.addEventListener('click', () => switchModule(i.dataset.module)));
-    
-    // 网络状态检测
+
     function updateNetStatus() {
       const el = document.getElementById('netStatus');
       if (!el) return;
       if (navigator.onLine) {
         el.classList.remove('offline', 'visible');
       } else {
-        el.textContent = '网络已断开，部分功能不可用';
+        el.textContent = '网络连接已断开，线上房间与实时同步暂不可用';
         el.classList.add('offline', 'visible');
       }
     }
     window.addEventListener('online', updateNetStatus);
     window.addEventListener('offline', updateNetStatus);
-    // 初始调用一次：断网状态加载页面时 online/offline 事件不会触发，横幅将不显示
     updateNetStatus();
 
-    // 页面可见性变化：暂停/恢复动画
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        // 必须传 true 恢复按钮：此前传 false 导致 stopMapSpin 的
-        // if(resetButtons) 整段跳过，切回标签页后抽取按钮与数量选择器永久灰化
         stopMapSpin(true); stopAgentSpin(true); stopChallenge();
       }
     });
-    
-    // 键盘可达性
+
     document.addEventListener('keydown', function(e) {
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
         const el = e.target.closest && e.target.closest('[role="button"][tabindex]');
@@ -560,13 +715,15 @@ async function init() {
         const ov = document.getElementById('authOverlay');
         if (ov && ov.style.display !== 'none') {
           ov.style.display = 'none';
-          const entry = document.getElementById('authSidebarEntry');
-          if (entry) entry.focus();
+        }
+        const rov = document.getElementById('rankEditOverlay');
+        if (rov && rov.style.display !== 'none') {
+          rov.style.display = 'none';
         }
         hideToast();
       }
     });
-    
+
     switchModule('home');
     if (typeof initAuth === 'function') {
       try { await initAuth(); } catch (e) { /* optional */ }
@@ -577,4 +734,5 @@ async function init() {
   }
 }
 
+window.closeNavDrawer = closeNavDrawer;
 init();

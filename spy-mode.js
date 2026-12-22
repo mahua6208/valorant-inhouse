@@ -108,7 +108,7 @@ function renderSpyInit() {
   showSpyView('spyInit');
   var host = isSpyHost();
   var btn = document.getElementById('btnStartSpy');
-  if (btn) { btn.disabled = !host; btn.textContent = host ? '分配内鬼 🕵️' : '等待房主开始内鬼模式...'; }
+  if (btn) { btn.disabled = !host; btn.textContent = host ? '加密分配内鬼身份' : '等待房主开启内鬼模式...'; }
   var hint = document.getElementById('spyInitHint');
   if (hint) hint.textContent = host ? '系统将随机从每队中各选一人作为"内鬼"。' : '房主即将开启内鬼模式，等待分配身份...';
 }
@@ -179,7 +179,7 @@ function renderSpyPlaying() {
   if (spyPanel) spyPanel.style.display = isSpy ? '' : 'none';
   if (normalPanel) normalPanel.style.display = isSpy ? 'none' : '';
   if (isSpy) {
-    var teamLabel = (myIdentity && myIdentity.team === 'A') ? '🔴 A队' : '🔵 B队';
+    var teamLabel = (myIdentity && myIdentity.team === 'A') ? 'TEAM A · 红方' : 'TEAM B · 蓝方';
     var who = document.getElementById('spyTeamLabel'); if (who) who.textContent = teamLabel;
     // 服务端按 name 查任务在桥接路径会落空（桥接 tasks 以 user_id 为键），
     // 用本地 user_id 再查一次兜底；spyUserId 与 auth.uid() 同空间。
@@ -230,8 +230,8 @@ function renderSpyRevealed() {
   var taskA = window.spyTasks[spyState.tasks[String(spyState.team_a_spy_id)]];
   var taskB = window.spyTasks[spyState.tasks[String(spyState.team_b_spy_id)]];
   var at = document.getElementById('revealTaskA'), bt = document.getElementById('revealTaskB');
-  if (at && taskA) at.textContent = taskA.icon + ' ' + taskA.title + '：' + taskA.desc;
-  if (bt && taskB) bt.textContent = taskB.icon + ' ' + taskB.title + '：' + taskB.desc;
+  if (at && taskA) at.textContent = taskA.title + '：' + taskA.desc;
+  if (bt && taskB) bt.textContent = taskB.title + '：' + taskB.desc;
   // 触发动画
   var cols = document.querySelectorAll('.spy-reveal-col');
   cols.forEach(function(col) { col.classList.remove('reveal-animate'); void col.offsetWidth; col.classList.add('reveal-animate'); });
@@ -435,10 +435,10 @@ function renderSpyLobby() {
   var el = document.getElementById('spyLobbyView'); if (!el) return;
   var phase = lobbyState.phase, host = isHost();
 
-  var codeHtml = '<div style="display:flex;align-items:center;gap:8px;justify-content:center;margin-bottom:16px;">' +
-    '<span style="font-size:13px;color:var(--text-dim);">房间码</span>' +
-    '<span style="font-size:24px;font-weight:900;color:var(--accent);letter-spacing:3px;">' + lobbyRoomCode + '</span>' +
-    '<button class="btn-machine teamsplit-inline-btn" aria-label="复制房间码" onclick="navigator.clipboard.writeText(\'' + esc(lobbyRoomCode) + '\');window.showToast(\'已复制\',2000)" style="min-height:32px;padding:2px 10px;font-size:12px;">📋</button>' +
+  var codeHtml = '<div class="spy-code-banner">' +
+    '<span class="spy-code-k">ROOM CODE / 房间码</span>' +
+    '<span class="spy-code-v">' + esc(lobbyRoomCode) + '</span>' +
+    '<button type="button" class="btn-tac-sm" aria-label="复制房间码" onclick="navigator.clipboard.writeText(\'' + esc(lobbyRoomCode) + '\');window.showToast(\'房间码已复制\',2000)">复制房间码</button>' +
     '</div>';
 
   if (phase === 'lobby') {
@@ -464,27 +464,27 @@ function renderSpyLobby() {
     }
 
     el.innerHTML = codeHtml +
-      '<div class="spy-setup-card">' +
-      '<div class="spy-setup-head"><span>🎮 等待玩家加入（' + lobbyState.players.length + '/10人）</span></div>' +
-      '<div style="font-size:13px;color:var(--text-dim);text-align:center;margin-bottom:12px;">群友登录后在"内鬼模式→加入线上房间"输入房间码</div>' +
+      '<div class="spy-setup-card spy-dossier-shell">' +
+      '<div class="spy-setup-head"><span>行动大厅 · 已加入（' + lobbyState.players.length + ' / 10）</span></div>' +
+      '<div class="spy-sub-tip">群友登录后在「内鬼模式 → 输入房间码加入」接入当前行动房间</div>' +
       (host
         ? '<div class="spy-drag-area">' +
           '<div class="spy-drag-col spy-drag-unassigned" ondragover="allowDrop(event)" ondragleave="handleDragLeave(event)" ondrop="handleDropTeam(event,null)">' +
-            '<div class="spy-drag-label">待分配</div><div class="spy-drag-list">' + unassigned.map(dragCard).join('') + '</div></div>' +
+            '<div class="spy-drag-label">待分配 (' + unassigned.length + ')</div><div class="spy-drag-list">' + unassigned.map(dragCard).join('') + '</div></div>' +
           '<div class="spy-drag-col team-a" ondragover="allowDrop(event)" ondragleave="handleDragLeave(event)" ondrop="handleDropTeam(event,\'A\')">' +
-            '<div class="spy-drag-label">🔴 A队 (' + teamA.length + '人)</div><div class="spy-drag-list">' + teamA.map(dragCard).join('') + '</div></div>' +
+            '<div class="spy-drag-label"><span class="team-dot dot-a"></span>TEAM A · 红方 (' + teamA.length + ')</div><div class="spy-drag-list">' + teamA.map(dragCard).join('') + '</div></div>' +
           '<div class="spy-drag-col team-b" ondragover="allowDrop(event)" ondragleave="handleDragLeave(event)" ondrop="handleDropTeam(event,\'B\')">' +
-            '<div class="spy-drag-label">🔵 B队 (' + teamB.length + '人)</div><div class="spy-drag-list">' + teamB.map(dragCard).join('') + '</div></div>' +
+            '<div class="spy-drag-label"><span class="team-dot dot-b"></span>TEAM B · 蓝方 (' + teamB.length + ')</div><div class="spy-drag-list">' + teamB.map(dragCard).join('') + '</div></div>' +
           '</div>'
         : '<div class="spy-drag-area">' +
-          '<div class="spy-drag-col spy-drag-unassigned"><div class="spy-drag-label">待分配</div><div class="spy-drag-list">' + unassigned.map(function(p) { return '<div class="spy-drag-card">' + esc(p.name) + ((p.rank && window.getRankName) ? ' <span class="spy-rank-tag">' + window.getRankName(p.rank) + '</span>' : '') + '</div>'; }).join('') + '</div></div>' +
-          '<div class="spy-drag-col team-a"><div class="spy-drag-label">🔴 A队 (' + teamA.length + '人)</div><div class="spy-drag-list">' + teamA.map(function(p) { return '<div class="spy-drag-card">' + esc(p.name) + ((p.rank && window.getRankName) ? ' <span class="spy-rank-tag">' + window.getRankName(p.rank) + '</span>' : '') + '</div>'; }).join('') + '</div></div>' +
-          '<div class="spy-drag-col team-b"><div class="spy-drag-label">🔵 B队 (' + teamB.length + '人)</div><div class="spy-drag-list">' + teamB.map(function(p) { return '<div class="spy-drag-card">' + esc(p.name) + ((p.rank && window.getRankName) ? ' <span class="spy-rank-tag">' + window.getRankName(p.rank) + '</span>' : '') + '</div>'; }).join('') + '</div></div>' +
+          '<div class="spy-drag-col spy-drag-unassigned"><div class="spy-drag-label">待分配 (' + unassigned.length + ')</div><div class="spy-drag-list">' + unassigned.map(function(p) { return '<div class="spy-drag-card">' + esc(p.name) + ((p.rank && window.getRankName) ? ' <span class="spy-rank-tag">' + window.getRankName(p.rank) + '</span>' : '') + '</div>'; }).join('') + '</div></div>' +
+          '<div class="spy-drag-col team-a"><div class="spy-drag-label"><span class="team-dot dot-a"></span>TEAM A · 红方 (' + teamA.length + ')</div><div class="spy-drag-list">' + teamA.map(function(p) { return '<div class="spy-drag-card">' + esc(p.name) + ((p.rank && window.getRankName) ? ' <span class="spy-rank-tag">' + window.getRankName(p.rank) + '</span>' : '') + '</div>'; }).join('') + '</div></div>' +
+          '<div class="spy-drag-col team-b"><div class="spy-drag-label"><span class="team-dot dot-b"></span>TEAM B · 蓝方 (' + teamB.length + ')</div><div class="spy-drag-list">' + teamB.map(function(p) { return '<div class="spy-drag-card">' + esc(p.name) + ((p.rank && window.getRankName) ? ' <span class="spy-rank-tag">' + window.getRankName(p.rank) + '</span>' : '') + '</div>'; }).join('') + '</div></div>' +
           '</div>') +
       (host
-        ? '<div style="text-align:center;margin-top:16px;"><button class="btn-spy-mode" onclick="startLobbySpy()" style="min-height:44px;font-size:15px;"' + (canStart ? '' : ' disabled') + '>开始内鬼模式 🕵️</button><div style="font-size:12px;color:var(--text-dim);margin-top:4px;">两队各至少1人</div></div>'
-        : '<div style="text-align:center;margin-top:12px;font-size:14px;color:var(--text-dim);">等待房主分配队伍...</div>') +
-      '<div style="text-align:center;margin-top:12px;"><button class="spy-setup-back" onclick="leaveLobbyRoom()" style="display:inline-block;">离开房间</button></div>' +
+        ? '<div class="spy-start-wrap"><button type="button" class="btn-spy-mode btn-tac" onclick="startLobbySpy()"' + (canStart ? '' : ' disabled') + '>加密分发内鬼身份</button><div class="spy-sub-tip">需双方阵营各至少 1 名玩家</div></div>'
+        : '<div class="spy-sub-tip" style="margin-top:16px;">等待房主分配双方阵营...</div>') +
+      '<div style="text-align:center;margin-top:14px;"><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button></div>' +
       '</div>';
   } else {
     renderLobbyGameView();
@@ -494,14 +494,15 @@ function renderSpyLobby() {
 function renderLobbyGameView() {
   if (lobbyState.phase === 'closed' || lobbyState.phase === 'done') {
     var el = document.getElementById('spyLobbyView');
-    if (el) el.innerHTML = '<div class="spy-reveal-card"><div class="spy-reveal-icon">🔒</div><div class="spy-reveal-title">房间已关闭</div><div style="font-size:13px;color:var(--text-dim);text-align:center;margin-bottom:8px;">房主已离开，本次内鬼房间结束。</div><button class="spy-setup-back" onclick="leaveLobbyRoom()">返回</button></div>';
+    if (el) el.innerHTML = '<div class="spy-setup-card spy-dossier-shell spy-reveal-card"><div class="spy-kicker">OPERATION CLOSED</div><div class="spy-reveal-title">行动房间已关闭</div><div class="spy-sub-tip" style="margin-bottom:16px;">房主已结束并关闭本次内鬼行动。</div><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">返回入口</button></div>';
     return;
   }
   // 内鬼身份由服务端下发（myIdentity.is_spy），不再用昵称比对 spy_state
   var isSpy = !!(myIdentity && myIdentity.is_spy === true);
   var myTaskIdx = (myIdentity && myIdentity.task != null) ? myIdentity.task : null;
   var myTeam = (myIdentity && myIdentity.team) ? myIdentity.team : null;
-  var teamLabel = myTeam === 'A' ? '🔴 A队' : (myTeam === 'B' ? '🔵 B队' : '');
+  var teamLabel = myTeam === 'A' ? 'TEAM A · 红方' : (myTeam === 'B' ? 'TEAM B · 蓝方' : '');
+  var teamClass = myTeam === 'A' ? 'team-a' : (myTeam === 'B' ? 'team-b' : '');
   function rankTagOf(name) {
     var rk = 0; var ps = lobbyState.players || [];
     for (var i = 0; i < ps.length; i++) { if (ps[i].name === name) { rk = ps[i].rank || 0; break; } }
@@ -509,58 +510,58 @@ function renderLobbyGameView() {
   }
   var el = document.getElementById('spyLobbyView');
   if (!el) return;
-  var codeHtml = '<div style="font-size:14px;font-weight:700;color:var(--accent);text-align:center;margin-bottom:8px;">房间码: ' + lobbyRoomCode + '</div>';
+  var codeHtml = '<div class="spy-code-banner"><span class="spy-code-k">ROOM CODE</span><span class="spy-code-v">' + esc(lobbyRoomCode) + '</span></div>';
 
   if (lobbyState.phase === 'revealed') {
-    // 内鬼身份
     var taskA = lobbyState.tasks && lobbyState.tasks[lobbyState.team_a_spy_name];
-    var taskAD = (taskA != null && window.spyTasks[taskA]) ? window.spyTasks[taskA].icon + ' ' + esc(window.spyTasks[taskA].title) : '';
+    var taskAD = (taskA != null && window.spyTasks[taskA]) ? esc(window.spyTasks[taskA].title) : '-';
     var taskB = lobbyState.tasks && lobbyState.tasks[lobbyState.team_b_spy_name];
-    var taskBD = (taskB != null && window.spyTasks[taskB]) ? window.spyTasks[taskB].icon + ' ' + esc(window.spyTasks[taskB].title) : '';
-    // 所有玩家任务列表
+    var taskBD = (taskB != null && window.spyTasks[taskB]) ? esc(window.spyTasks[taskB].title) : '-';
     var allTaskRows = (lobbyState.players || []).map(function(p, idx) {
       var isSpyP = (p.name === lobbyState.team_a_spy_name || p.name === lobbyState.team_b_spy_name);
       var tIdx = lobbyState.tasks && lobbyState.tasks[p.name];
-      var tInfo = (tIdx != null && window.spyTasks[tIdx]) ? window.spyTasks[tIdx].icon + ' ' + window.spyTasks[tIdx].title : '-';
-      var teamEmoji = p.team === 'A' ? '🔴' : '🔵';
-      return '<div class="spy-reveal-row' + (isSpyP ? ' spy-revealed-spy spy-row-reveal' : ' spy-row-reveal') + '" style="animation-delay:' + (idx * 0.1 + 0.5) + 's;"><span class="spy-reveal-row-team">' + teamEmoji + '</span><span class="spy-reveal-row-name">' + esc(p.name) + rankTagOf(p.name) + (isSpyP ? ' 🕵️' : '') + '</span><span class="spy-reveal-row-task">' + tInfo + '</span></div>';
+      var tInfo = (tIdx != null && window.spyTasks[tIdx]) ? esc(window.spyTasks[tIdx].title) : '-';
+      var dotCls = p.team === 'A' ? 'dot-a' : 'dot-b';
+      return '<div class="spy-reveal-row' + (isSpyP ? ' spy-revealed-spy spy-row-reveal' : ' spy-row-reveal') + '" style="animation-delay:' + (idx * 0.08 + 0.25) + 's;"><span class="team-dot ' + dotCls + '"></span><span class="spy-reveal-row-name">' + esc(p.name) + rankTagOf(p.name) + (isSpyP ? ' <span class="spy-role-pill">内鬼</span>' : '') + '</span><span class="spy-reveal-row-task">' + tInfo + '</span></div>';
     }).join('');
 
     el.innerHTML = codeHtml +
-      '<div class="spy-reveal-card"><div class="spy-reveal-icon">🎭</div><div class="spy-reveal-title">内鬼揭晓！</div>' +
+      '<div class="spy-setup-card spy-dossier-shell spy-reveal-card"><div class="spy-kicker">DECLASSIFIED // RESULT</div><div class="spy-reveal-title">全员身份已解密</div>' +
       '<div class="spy-reveal-teams">' +
-      '<div class="spy-reveal-col"><div class="spy-reveal-team team-a">🔴 A队内鬼</div><div class="spy-reveal-name">' + esc(lobbyState.team_a_spy_name || '-') + rankTagOf(lobbyState.team_a_spy_name) + '</div><div style="font-size:12px;color:var(--text-dim);">' + taskAD + '</div></div>' +
-      '<div class="spy-reveal-col"><div class="spy-reveal-team team-b">🔵 B队内鬼</div><div class="spy-reveal-name">' + esc(lobbyState.team_b_spy_name || '-') + rankTagOf(lobbyState.team_b_spy_name) + '</div><div style="font-size:12px;color:var(--text-dim);">' + taskBD + '</div></div>' +
+      '<div class="spy-reveal-col reveal-animate"><div class="spy-reveal-team team-a">TEAM A 内鬼</div><div class="spy-reveal-name">' + esc(lobbyState.team_a_spy_name || '-') + rankTagOf(lobbyState.team_a_spy_name) + '</div><div class="spy-reveal-task">任务：' + taskAD + '</div></div>' +
+      '<div class="spy-reveal-col reveal-animate"><div class="spy-reveal-team team-b">TEAM B 内鬼</div><div class="spy-reveal-name">' + esc(lobbyState.team_b_spy_name || '-') + rankTagOf(lobbyState.team_b_spy_name) + '</div><div class="spy-reveal-task">任务：' + taskBD + '</div></div>' +
       '</div>' +
-      '<div style="margin-top:16px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--border) 60%,transparent);"><div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:8px;">📋 所有人任务</div>' +
+      '<div class="spy-all-tasks-wrap"><div class="spy-all-tasks-head">全员行动任务记录</div>' +
       '<div class="spy-reveal-all-tasks">' + allTaskRows + '</div></div>' +
-      (isHost() ? '<button class="btn-spin" onclick="resetLobbySpy()" style="margin-top:16px;">再来一局 🔄</button>' : '') +
-      '<div style="text-align:center;margin-top:12px;"><button class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button></div>' +
+      (isHost() ? '<button type="button" class="btn-spin btn-tac btn-tac-primary" onclick="resetLobbySpy()" style="margin-top:20px;">开启下一局</button>' : '') +
+      '<div style="text-align:center;margin-top:14px;"><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button></div>' +
       '</div>';
   } else {
-    // playing: 直接在 lobby view 中渲染
     el.innerHTML = codeHtml +
       '<div class="spy-card-main">' +
-      '<div class="spy-setup-card" style="text-align:center;">' +
+      '<div class="spy-setup-card spy-dossier-shell spy-identity-dossier' + (isSpy ? ' is-impostor' : ' is-agent') + '">' +
       (isSpy
         ? '<div class="spy-card-body">' +
-          '<div style="font-size:18px;font-weight:900;color:var(--accent);margin-bottom:8px;">🕵️ 你是内鬼！</div>' +
-          '<div class="spy-team-label" style="font-size:14px;margin-bottom:12px;">' + teamLabel + '</div>' +
-          // 任务索引由服务端 lobby_get_my_spy 直接下发（myIdentity.task）
+          '<div class="spy-card-stamp spy-stamp-danger">TOP SECRET // IMPOSTOR</div>' +
+          '<div class="spy-dossier-role-title is-danger">你是本队隐藏内鬼</div>' +
+          '<div class="spy-team-label ' + teamClass + '" style="display:inline-block;padding:4px 14px;font-size:13px;margin-bottom:14px;">' + teamLabel + '</div>' +
           (function() {
             var t = (myTaskIdx != null && window.spyTasks[myTaskIdx]) ? window.spyTasks[myTaskIdx] : null;
-            return t ? '<div class="spy-task-card"><span class="spy-task-icon">' + t.icon + '</span><span class="spy-task-title">' + esc(t.title) + '</span><div class="spy-task-desc">' + esc(t.desc) + '</div></div>' : '';
+            return t ? '<div class="spy-task-card"><div class="spy-task-label">SECRET DIRECTIVE</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div></div>' : '';
           })() +
-          '<p class="spy-warning">⚠️ 注意隐蔽！完成任务不被发现。</p>' +
+          '<p class="spy-warning">注意隐蔽：完成任务的同时避免暴露身份，赛后由房主统一揭晓。</p>' +
           '</div>'
-        : '<div class="spy-card-body"><p>✅ 你不是内鬼！</p><p class="spy-hint">队伍：' + teamLabel + '</p>' +
+        : '<div class="spy-card-body">' +
+          '<div class="spy-card-stamp">AGENT CLEARANCE</div>' +
+          '<div class="spy-dossier-role-title">你是普通阵营队员</div>' +
+          '<div class="spy-team-label ' + teamClass + '" style="display:inline-block;padding:4px 14px;font-size:13px;margin-bottom:14px;">' + teamLabel + '</div>' +
           (function() {
             var t = (myTaskIdx != null && window.spyTasks[myTaskIdx]) ? window.spyTasks[myTaskIdx] : null;
-            return t ? '<div class="spy-task-card" style="margin-top:12px;"><span class="spy-task-icon">' + t.icon + '</span><span class="spy-task-title">' + esc(t.title) + '</span><div class="spy-task-desc">' + esc(t.desc) + '</div></div>' : '';
+            return t ? '<div class="spy-task-card"><div class="spy-task-label">FIELD CHALLENGE</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div></div>' : '';
           })() +
-          '<p class="spy-hint">你的目标是与队伍一起赢得比赛。</p></div>') +
-      (isHost() ? '<button class="btn-spy-mode" onclick="lobbyRevealSpies()" style="margin-top:12px;">揭晓内鬼 🎭</button>' : '<p style="font-size:13px;color:var(--text-dim);margin-top:8px;">等待房主揭晓结果...</p>') +
-      '<div style="margin-top:16px;"><button class="spy-setup-back" onclick="leaveLobbyRoom()" style="display:inline-block;">离开房间</button></div>' +
+          '<p class="spy-hint">你的核心目标是带领队伍赢得胜利，同时提防队内潜伏的内鬼。</p></div>') +
+      (isHost() ? '<div style="margin-top:20px;"><button type="button" class="btn-spy-mode btn-tac" onclick="lobbyRevealSpies()">解密并揭晓内鬼</button></div>' : '<p class="spy-sub-tip" style="margin-top:14px;">等待房主赛后统一揭晓结果...</p>') +
+      '<div style="margin-top:16px;"><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button></div>' +
       '</div></div>';
   }
 }

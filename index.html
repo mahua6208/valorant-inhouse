@@ -1,585 +1,587 @@
 ﻿<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="theme-dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0f1923" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#eff1f5" media="(prefers-color-scheme: light)">
-<meta name="description" content="无畏契约战术工具集 - 随机选图、随机特工、内战分队、内鬼模式，为开黑群打造的VALORANT内战助手">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#080F16" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ECE8E1" media="(prefers-color-scheme: light)">
+<meta name="description" content="无畏契约战术工具集 - 随机选图、随机特工、内战挑战、内战分队、内鬼模式，为开黑群打造的VALORANT内战大厅">
 <meta property="og:title" content="无畏契约 · 战术工具集">
-<meta property="og:description" content="随机选图、随机特工、内战分队、内鬼模式，为开黑群打造的VALORANT内战助手">
+<meta property="og:description" content="选地图、随机特工、组队开黑。为每一场内战增加一点未知。">
 <meta property="og:type" content="website">
 
-<!-- 预连接第三方域名，加速资源加载 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://media.valorant-api.com">
-<link rel="preconnect" href="https://cmsassets.rgpub.io">
 
-<title>无畏契约 · 战术转盘 · V4.6.5</title>
+<title>无畏契约 · 战术工具集 · V4.6.5</title>
 
-  <!-- 关键CSS内联：加速首屏渲染 -->
-  <style>
-    /* === 基础排版 === */
-    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      min-height: 100vh;
-      overflow-x: hidden;
-      overscroll-behavior: none;
+<!-- 首屏同步主题：默认深色电竞风，遵循用户手动切换记录 -->
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('ui-theme');
+      var useDark = saved ? saved === 'dark' : true;
+      document.documentElement.classList.toggle('theme-dark', useDark);
+      document.documentElement.classList.toggle('theme-light', !useDark);
+    } catch (e) {
+      document.documentElement.classList.add('theme-dark');
     }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  })();
+</script>
 
-    /* === CSS变量 === */
-    :root {
-      --bg: #eff1f5;
-      --sidebar-bg: #e4e7ec;
-      --accent: #d63b49;
-      --accent2: #b87a25;
-      --text: #1e293b;
-      --text-dim: #64748b;
-      --card: #e9ecf0;
-      --hover: #dde1e8;
-      --border: #d2d6de;
-      --role-duelist: #ff4655;
-      --role-initiator: #3b82f6;
-      --role-controller: #22c55e;
-      --role-sentinel: #f59e0b;
-      --glow-accent: rgba(255,70,85,0.5);
-      --glow-accent2: rgba(232,166,64,0.5);
-      --glow-red: rgba(255,70,85,0.6);
-      --glow-blue: rgba(59,130,246,0.5);
-      --glow-green: rgba(34,197,94,0.5);
-      --glow-orange: rgba(245,158,11,0.5);
-      --font-display: 'Oswald', 'DIN Condensed', 'Tungsten', sans-serif;
-    }
-    .theme-dark {
-      --bg: #0f1923;
-      --sidebar-bg: #1a242d;
-      --accent: #ff4655;
-      --accent2: #e8a640;
-      --text: #e0e7ee;
-      --text-dim: #7b8a9b;
-      --card: #1e2d3d;
-      --hover: #2a3f52;
-      --border: #2a3a48;
-      --glow-accent: rgba(255,70,85,0.6);
-      --glow-accent2: rgba(232,166,64,0.6);
-      --glow-red: rgba(255,70,85,0.7);
-      --glow-blue: rgba(59,130,246,0.6);
-      --glow-green: rgba(34,197,94,0.6);
-      --glow-orange: rgba(245,158,11,0.6);
-    }
-
-    /* === 侧边栏 === */
-    .sidebar {
-      width: 220px; min-width: 220px; background: var(--sidebar-bg);
-      display: flex; flex-direction: column; border-right: 1px solid var(--border);
-      padding: 24px 0; z-index: 10; position: relative;
-    }
-    .sidebar::after {
-      content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
-      background: linear-gradient(90deg, var(--accent), var(--accent2));
-    }
-    .sidebar-logo {
-      padding: 0 20px 24px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
-      display: flex; align-items: center; gap: 10px;
-    }
-    .logo-mark {
-      width: 36px; height: 36px; border-radius: 4px;
-      background: var(--accent); color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-display); font-weight: 700; font-size: 20px; flex-shrink: 0;
-    }
-    .logo-text h1 {
-      font-size: 16px; font-weight: 700; color: #fff;
-      font-family: var(--font-display); text-transform: uppercase; letter-spacing: 2px; line-height: 1.1;
-    }
-    .logo-text span { font-size: 11px; color: var(--text-dim); display: block; margin-top: 2px; }
-    .nav-list { list-style: none; flex: 1; }
-    .nav-item {
-      display: flex; align-items: center; gap: 10px;
-      padding: 12px 20px; cursor: pointer; transition: all .2s;
-      font-size: 14px; color: var(--text-dim);
-      border-left: 3px solid transparent; position: relative; font-weight: 500;
-    }
-    .nav-item:hover { background: var(--hover); color: var(--text); }
-    .nav-item.active {
-      background: color-mix(in srgb, var(--accent) 10%, transparent);
-      color: #fff; border-left-color: var(--accent); font-weight: 600;
-    }
-    .nav-lock { font-size: 11px; margin-left: auto; opacity: .5; }
-    .sidebar-footer {
-      padding: 16px 20px; border-top: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 11px; color: var(--text-dim);
-    }
-    .footer-ver { opacity: 0.6; }
-    .sidebar-feedback-link { color: #fff; text-decoration: none; transition: opacity .2s; }
-    .sidebar-feedback-link:hover { opacity: .8; text-decoration: underline; }
-
-    /* === 主区域 === */
-    main {
-      flex: 1; position: relative;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 40px 20px;
-      /* V4.5.23 锁定一屏高度：模块内容超高时不再撑破 body 导致整页滚动 */
-      height: 100vh; height: 100dvh; overflow: hidden;
-      background-size: cover; background-position: center;
-      /* V4.5.24 真实背景图优先；CDN 偶发不可达时回落到内置渐变 */
-      background-color: #16202c;
-      background-image:
-        url(https://cmsassets.rgpub.io/sanity/images/dsfx7636/news_live/c07f29d903296e00ab9462d7515d7b8d38f53903-1920x1080.jpg),
-        radial-gradient(ellipse at 18% 12%, rgba(255,70,85,0.16), transparent 45%),
-        radial-gradient(ellipse at 85% 90%, rgba(59,130,246,0.14), transparent 50%),
-        linear-gradient(140deg, #1a2735 0%, #121a24 60%, #0f1923 100%);
-      transition: background-image .6s ease;
-    }
-    body.theme-dark main {
-      background-color: #0f1923;
-      background-image:
-        url(https://cmsassets.rgpub.io/sanity/images/dsfx7636/news_live/c07f29d903296e00ab9462d7515d7b8d38f53903-1920x1080.jpg),
-        radial-gradient(ellipse at 18% 12%, rgba(255,70,85,0.22), transparent 45%),
-        radial-gradient(ellipse at 85% 90%, rgba(59,130,246,0.18), transparent 50%),
-        linear-gradient(140deg, #162232 0%, #0f1923 60%, #0b1219 100%);
-    }
-    main::before {
-      content: ''; position: absolute; inset: 0;
-      background-image:
-        linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.012) 1px, transparent 1px);
-      background-size: 60px 60px; pointer-events: none; z-index: 0;
-    }
-    body.theme-dark main::before {
-      background-image:
-        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
-    }
-    main::after {
-      content: ''; position: absolute; inset: 0;
-      background: rgba(15,25,35,.45); z-index: 0; pointer-events: none;
-      transition: background .6s ease;
-    }
-    .content-layer {
-      position: relative; z-index: 1;
-      display: flex; flex-direction: column; align-items: center;
-      width: 100%; max-width: 1300px;
-      animation: moduleFadeIn .35s ease;
-    }
-    .content-layer.home-hero {
-      max-width: none !important;
-      flex: 1 !important;
-      align-self: stretch !important;
-      align-items: center !important;
-      justify-content: center !important;
-      flex-direction: column !important;
-    }
-    @keyframes moduleFadeIn {
-      0% { opacity: 0; transform: translateY(12px); }
-      100% { opacity: 1; transform: translateY(0); }
-    }
-    .home-hero { animation: none; }
-    .module-title {
-      font-size: 22px; font-weight: 700; margin-bottom: 8px; color: #fff;
-      font-family: var(--font-display); text-transform: uppercase; letter-spacing: 3px;
-    }
-    .module-sub { font-size: 13px; color: var(--text-dim); margin-bottom: 32px; }
-
-    /* === 首页 Hero === */
-    .home-hero {
-      display: flex; align-items: center; justify-content: center; overflow: hidden;
-    }
-    .hero-content {
-      position: relative; z-index: 2; text-align: center;
-      padding: 20px; max-width: 900px; width: 100%;
-      display: flex; flex-direction: column; align-items: center;
-    }
-    .hero-badge {
-      display: inline-block; padding: 7px 22px;
-      border: 1px solid rgba(255,255,255,0.3); border-radius: 999px;
-      font-size: 14px; color: #fff; font-weight: 700; letter-spacing: 1.5px;
-      text-shadow: 0 0 40px rgba(255,70,85,0.3); margin-bottom: 12px;
-      font-family: var(--font-display);
-    }
-    .hero-title {
-      font-family: var(--font-display); font-size: 42px; font-weight: 700; color: #fff;
-      text-transform: uppercase; letter-spacing: 4px; margin-bottom: 10px;
-      text-shadow: 0 0 40px rgba(255,70,85,0.3); line-height: 1.1;
-    }
-    .hero-desc { font-size: 15px; color: rgba(255,255,255,0.7); margin-bottom: 24px; }
-    .hero-cards {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-      gap: 12px; max-width: 700px; margin: 0 auto;
-    }
-    .hero-card {
-      background: color-mix(in srgb, var(--card) 10%, transparent);
-      border: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
-      border-radius: 12px; padding: 18px 12px; text-align: center; cursor: pointer;
-      transition: all .3s cubic-bezier(.25,.8,.25,1);
-      backdrop-filter: blur(8px); position: relative; overflow: hidden;
-    }
-    .hero-card::before {
-      content: ''; position: absolute; inset: 0;
-      background: linear-gradient(135deg, transparent 50%, rgba(255,70,85,0.08));
-      pointer-events: none;
-    }
-    .hero-card:hover {
-      background: color-mix(in srgb, var(--card) 20%, transparent);
-      border-color: #fff; transform: translateY(-8px) scale(1.02);
-      box-shadow: 0 16px 48px rgba(255,70,85,0.25);
-    }
-    .hero-card-icon {
-      width: 40px; height: 40px; margin: 0 auto 10px;
-      color: #fff; opacity: 0.9; transition: all .3s;
-    }
-    .hero-card:hover .hero-card-icon {
-      opacity: 1; filter: drop-shadow(0 0 8px var(--glow-accent)); transform: scale(1.1);
-    }
-    .hero-card-title {
-      font-family: var(--font-display); font-size: 14px; font-weight: 700;
-      color: #fff; margin-bottom: 4px; letter-spacing: 1px;
-    }
-    .hero-card-desc { font-size: 11px; color: rgba(255,255,255,0.6); margin-bottom: 10px; }
-    .hero-card-preview { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
-    .preview-tag {
-      font-size: 10px; padding: 2px 6px; border-radius: 4px;
-      background: color-mix(in srgb, var(--accent) 15%, transparent);
-      color: #fff; font-weight: 600;
-    }
-
-    /* === 主题切换按钮 === */
-    #themeToggle {
-      position: fixed; right: 16px; top: 16px; width: 40px; height: 40px;
-      border-radius: 50%; border: 1px solid var(--border);
-      background: var(--card); color: var(--text); cursor: pointer; z-index: 120;
-      display: flex; align-items: center; justify-content: center; font-size: 18px;
-      box-shadow: 0 2px 8px rgba(0,0,0,.12);
-      transition: all .25s cubic-bezier(.25,.8,.25,1);
-    }
-    #themeToggle svg { width: 22px; height: 22px; }
-    #themeToggle:hover {
-      transform: scale(1.1) rotate(15deg);
-      box-shadow: 0 4px 16px rgba(0,0,0,.2), 0 0 20px var(--glow-accent);
-    }
-    #themeToggle:active { transform: scale(.95) rotate(0deg); }
-
-    /* === Toast === */
-    #globalToast {
-      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-      background: var(--accent); color: white; padding: 10px 24px;
-      border-radius: 40px; font-size: 14px; font-weight: 500;
-      z-index: 1000; opacity: 0; transition: opacity 0.2s ease;
-      white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      cursor: pointer; pointer-events: auto;
-      display: flex; align-items: center; gap: 8px; padding-right: 16px;
-    }
-
-    /* === 空状态 === */
-    .empty-state {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 40px 20px; color: var(--text-dim); text-align: center; width: 100%;
-    }
-    .empty-state-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.5; }
-    .empty-state-text { font-size: 13px; line-height: 1.5; }
-
-    /* === 错误状态 === */
-    .error-state {
-      display: flex; flex-direction: column; align-items: center;
-      padding: 30px 20px; color: #fff; text-align: center; width: 100%;
-    }
-    .error-state-icon { font-size: 28px; margin-bottom: 10px; }
-    .error-state-text { font-size: 13px; line-height: 1.5; }
-    .error-retry-btn {
-      margin-top: 12px; padding: 8px 20px; border-radius: 8px;
-      border: 1px solid var(--accent); background: transparent;
-      color: #fff; cursor: pointer; font-size: 13px; font-weight: 600;
-      transition: all .2s; font-family: inherit;
-    }
-    .error-retry-btn:hover { background: var(--accent); color: #fff; }
-
-    /* === 骨架屏 === */
-    .skeleton {
-      background: linear-gradient(90deg, var(--card) 25%, var(--hover) 50%, var(--card) 75%);
-      background-size: 200% 100%;
-      animation: skeletonShimmer 1.5s infinite; border-radius: 8px;
-    }
-    @keyframes skeletonShimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
-    }
-
-    /* === 网络状态 === */
-    .net-status {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 9998;
-      padding: 8px 16px; text-align: center; font-size: 13px; font-weight: 600;
-      transform: translateY(-100%); transition: transform .3s;
-      background: var(--accent); color: #fff;
-    }
-    .net-status.visible { transform: translateY(0); }
-    .net-status.offline { background: #ef4444; }
-
-    /* === 跳转链接 === */
-    .skip-link {
-      position: fixed; top: -100px; left: 16px; z-index: 9999;
-      background: var(--accent); color: #fff; padding: 8px 16px;
-      border-radius: 0 0 8px 8px; font-size: 13px; font-weight: 700;
-      text-decoration: none; transition: top .2s;
-    }
-    .skip-link:focus { top: 0; }
-
-    /* === 滚动条 === */
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
-
-    /* === 品牌文本选中 === */
-    ::selection { background: var(--accent); color: #fff; }
-    ::-moz-selection { background: var(--accent); color: #fff; }
-
-    /* === 移动端导航：汉堡菜单 + 侧滑抽屉 === */
-    #navHamburger {
-      display: none;
-      position: fixed; left: 12px; top: 12px;
-      width: 44px; height: 44px;
-      border-radius: 8px; border: 1px solid var(--border);
-      background: var(--card); color: var(--text);
-      cursor: pointer; z-index: 200;
-      align-items: center; justify-content: center;
-      box-shadow: 0 2px 8px rgba(0,0,0,.12);
-      transition: all .2s;
-    }
-    #navHamburger svg { width: 22px; height: 22px; }
-    #navHamburger:hover { background: var(--hover); transform: scale(1.05); }
-    #navHamburger:active { transform: scale(.95); }
-
-    .nav-drawer-overlay {
-      display: none;
-      position: fixed; inset: 0;
-      background: rgba(0,0,0,.5);
-      z-index: 95;
-      opacity: 0;
-      transition: opacity .3s ease;
-    }
-    .nav-drawer-overlay.open { opacity: 1; }
-  </style>
-
-  <!-- 非关键CSS异步加载 -->
-  <link rel="preload" href="styles.css?v=27" as="style" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link rel="stylesheet" href="styles.css?v=27"></noscript>
+<!-- 核心首屏样式：防止字体/主题未就绪前闪烁 -->
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  html.theme-dark { background: #0F1923; color: #ECE8E1; }
+  html.theme-light { background: #ECE8E1; color: #0F1923; }
+  body { min-height: 100vh; overflow-x: hidden; font-family: 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+</style>
+<link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body>
-<button id="navHamburger" aria-label="打开导航菜单" title="菜单">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-</button>
-<div class="nav-drawer-overlay" id="navDrawerOverlay"></div>
 <a href="#mainArea" class="skip-link">跳转到主内容</a>
-<div id="netStatus" class="net-status"></div>
+<div id="netStatus" class="net-status" role="alert"></div>
 
-<nav class="sidebar">
-  <div class="sidebar-logo">
-    <div class="logo-mark">V</div>
-    <div class="logo-text">
-      <h1>VALORANT</h1>
-      <span>战术工具集</span>
+<!-- ===== 顶部游戏客户端全局导航栏 ===== -->
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-brand" role="button" tabindex="0" onclick="switchModule('home')" aria-label="返回首页">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none">
+          <path d="M3 5.5L12.6 22.5H17.2L7.6 5.5H3Z" fill="currentColor"/>
+          <path d="M25 5.5H20.2L15.4 14L17.8 18.2L25 5.5Z" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title" translate="no">VALORANT</span>
+        <span class="brand-sub">战术工具集</span>
+      </div>
+    </div>
+
+    <nav class="topbar-nav" aria-label="主导航">
+      <ul class="nav-list">
+        <li class="nav-item active" data-module="home" role="button" tabindex="0" aria-label="首页">
+          <span class="nav-label">首页</span>
+        </li>
+        <li class="nav-item" data-module="wheel" role="button" tabindex="0" aria-label="随机选图">
+          <span class="nav-label">随机选图</span>
+        </li>
+        <li class="nav-item" data-module="agent" role="button" tabindex="0" aria-label="随机特工">
+          <span class="nav-label">随机特工</span>
+        </li>
+        <li class="nav-item" data-module="stats" role="button" tabindex="0" aria-label="内战挑战">
+          <span class="nav-label">内战挑战</span>
+        </li>
+        <li class="nav-item" data-module="teamsplit" role="button" tabindex="0" aria-label="内战分队">
+          <span class="nav-label">内战分队</span>
+          <span class="nav-lock" aria-hidden="true" title="需登录">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+              <rect x="3.2" y="7.2" width="9.6" height="6.8"/>
+              <path d="M5.4 7.2V5.2a2.6 2.6 0 0 1 5.2 0v2"/>
+            </svg>
+          </span>
+        </li>
+        <li class="nav-item" data-module="spy" role="button" tabindex="0" aria-label="内鬼模式">
+          <span class="nav-label">内鬼模式</span>
+          <span class="nav-lock" aria-hidden="true" title="需登录">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+              <rect x="3.2" y="7.2" width="9.6" height="6.8"/>
+              <path d="M5.4 7.2V5.2a2.6 2.6 0 0 1 5.2 0v2"/>
+            </svg>
+          </span>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="topbar-actions">
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="切换主题" title="切换浅色 / 深色主题">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="miter">
+          <circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/>
+        </svg>
+      </button>
+
+      <!-- 已登录玩家铭牌（保留原 ID 兼容 auth.js） -->
+      <div class="topbar-player sidebar-player" id="sidebarPlayer" style="display:none;">
+        <div class="player-avatar">V</div>
+        <div class="player-info">
+          <div class="player-name" id="playerName">-</div>
+          <div class="player-meta">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="player-rank" id="playerRank">-</span>
+          </div>
+        </div>
+        <div class="player-actions">
+          <button type="button" class="player-rankedit" onclick="openRankEdit()" title="修改段位" aria-label="修改段位">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+              <path d="M12.5 2.8l2.7 2.7L6.3 14.4H3.6v-2.7l8.9-8.9z"/>
+            </svg>
+          </button>
+          <button type="button" class="player-logout" onclick="doSignOut()" title="退出登录" aria-label="退出登录">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+              <path d="M7 3H3v12h4M11.5 12.5L15 9l-3.5-3.5M14.5 9H7"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 未登录双按钮组（保留 authSidebarEntry ID 兼容 auth.js 自动显隐） -->
+      <div class="auth-topbar-group auth-sidebar-entry" id="authSidebarEntry">
+        <button type="button" class="auth-btn-top" onclick="openAuthModal('signin')">登录</button>
+        <button type="button" class="auth-btn-top auth-btn-top-reg" onclick="openAuthModal('signup')">注册</button>
+      </div>
+
+      <!-- 移动端抽屉触发按钮 -->
+      <button type="button" id="navHamburger" class="icon-btn nav-hamburger" aria-label="打开导航菜单" aria-expanded="false" title="菜单">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+          <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
     </div>
   </div>
-  <ul class="nav-list">
-    <li class="nav-item active" data-module="home" role="button" tabindex="0" aria-label="首页">
-      <span>首页</span>
+</header>
+
+<!-- 移动端抽屉遮罩与侧滑菜单 -->
+<div class="nav-drawer-overlay" id="navDrawerOverlay"></div>
+<aside class="mobile-drawer" id="mobileDrawer" aria-label="移动端导航" aria-hidden="true">
+  <div class="drawer-header">
+    <div class="drawer-brand">
+      <span class="drawer-tag">VALORANT</span>
+      <span class="drawer-title">战术工具集</span>
+    </div>
+    <button type="button" class="icon-btn drawer-close" onclick="closeNavDrawer()" aria-label="关闭菜单">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+        <path d="M4 4l12 12M16 4L4 16"/>
+      </svg>
+    </button>
+  </div>
+  <ul class="drawer-nav-list">
+    <li class="nav-item active" data-module="home" role="button" tabindex="0"><span>01</span><span class="nav-label">首页</span></li>
+    <li class="nav-item" data-module="wheel" role="button" tabindex="0"><span>02</span><span class="nav-label">随机选图</span></li>
+    <li class="nav-item" data-module="agent" role="button" tabindex="0"><span>03</span><span class="nav-label">随机特工</span></li>
+    <li class="nav-item" data-module="stats" role="button" tabindex="0"><span>04</span><span class="nav-label">内战挑战</span></li>
+    <li class="nav-item" data-module="teamsplit" role="button" tabindex="0">
+      <span>05</span><span class="nav-label">内战分队</span>
+      <span class="nav-lock" aria-hidden="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+          <rect x="3.2" y="7.2" width="9.6" height="6.8"/><path d="M5.4 7.2V5.2a2.6 2.6 0 0 1 5.2 0v2"/>
+        </svg>
+      </span>
     </li>
-    <li class="nav-item" data-module="wheel" role="button" tabindex="0" aria-label="随机选图">
-      <span>随机选图</span>
-    </li>
-    <li class="nav-item" data-module="agent" role="button" tabindex="0" aria-label="随机特工">
-      <span>随机特工</span>
-    </li>
-    <li class="nav-item" data-module="stats" role="button" tabindex="0" aria-label="内战专用">
-      <span>内战专用</span>
-    </li>
-    <li class="nav-item" data-module="teamsplit" role="button" tabindex="0" aria-label="内战分队">
-      <span>内战分队</span><span class="nav-lock">🔒</span>
-    </li>
-    <li class="nav-item" data-module="spy" role="button" tabindex="0" aria-label="内鬼模式">
-      <span>内鬼模式</span><span class="nav-lock">🔒</span>
+    <li class="nav-item" data-module="spy" role="button" tabindex="0">
+      <span>06</span><span class="nav-label">内鬼模式</span>
+      <span class="nav-lock" aria-hidden="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+          <rect x="3.2" y="7.2" width="9.6" height="6.8"/><path d="M5.4 7.2V5.2a2.6 2.6 0 0 1 5.2 0v2"/>
+        </svg>
+      </span>
     </li>
   </ul>
-  <div class="sidebar-player" id="sidebarPlayer" style="display:none;">
-    <div class="player-avatar">V</div>
-    <div class="player-info">
-      <div class="player-name" id="playerName">-</div>
-      <div class="player-rank" id="playerRank">-</div>
-    </div>
-      <div class="player-actions">
-        <button class="player-rankedit" onclick="openRankEdit()" title="修改段位">✎</button>
-        <button class="player-logout" onclick="doSignOut()" title="退出登录">⏻</button>
-      </div>
+  <div class="drawer-footer">
+    <span class="drawer-ver">BUILD V4.6.5</span>
+    <a class="drawer-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
   </div>
-  <div class="auth-sidebar-entry" id="authSidebarEntry" onclick="toggleAuthOverlay()">登录 / 注册</div>
-  <div class="sidebar-footer">
-    <span class="footer-ver">V4.6.5</span>
-    <a class="sidebar-feedback-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">反馈</a>
-  </div>
-</nav>
+</aside>
 
-<main id="mainArea">
-  <!-- 首页内容 -->
-  <div class="content-layer home-hero" id="module-home">
-    <div class="hero-content">
-      <div class="hero-badge">V4.6.5 · 内战！</div>
-      <div class="hero-title">无畏契约 · 战术工具集</div>
-      <div class="hero-desc">为内战而生的随机工具 · 选图 · 选特工 · 分队 · 内鬼</div>
-      <div class="hero-cards">
-        <div class="hero-card" role="button" tabindex="0" onclick="switchModule('wheel')">
-          <div class="hero-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+<!-- ===== 主内容区 ===== -->
+<main id="mainArea" class="main-shell">
+
+  <!-- ==================== 1. 首页 ==================== -->
+  <section class="content-layer home-view" id="module-home" aria-label="首页大厅">
+    <!-- 全宽左右非对称电竞主视觉（对标 VCT / VALORANT 客户端） -->
+    <div class="hero-stage">
+      <div class="hero-bg-map" aria-hidden="true"></div>
+      <div class="hero-bg-scrim" aria-hidden="true"></div>
+      <div class="hero-bg-grid" aria-hidden="true"></div>
+      <div class="hero-red-v" aria-hidden="true">
+        <svg viewBox="0 0 640 420" preserveAspectRatio="xMaxYMid slice" fill="none">
+          <polygon points="150,-20 265,-20 455,345 340,345" fill="#FF4655"/>
+          <polygon points="555,-20 655,-20 470,345 370,345" fill="#FF4655"/>
+          <polygon points="565,245 645,105 645,420 470,420" fill="#FF4655" opacity="0.92"/>
+        </svg>
+      </div>
+      <div class="hero-crosshair hero-crosshair-tl" aria-hidden="true">+</div>
+      <div class="hero-crosshair hero-crosshair-br" aria-hidden="true">+</div>
+      <div class="hero-pixel-dot" aria-hidden="true"></div>
+
+      <div class="hero-inner">
+        <div class="hero-left">
+          <div class="hero-eyebrow" translate="no">
+            <span>VALORANT / INHOUSE</span>
+            <span class="eyebrow-line" aria-hidden="true"></span>
           </div>
-          <div class="hero-card-title">随机选图</div>
-          <div class="hero-card-desc">随机抽取地图，支持 Ban 机制</div>
-          <div class="hero-card-preview">
-            <span class="preview-tag">13 张地图</span>
-            <span class="preview-tag">Ban 机制</span>
-          </div>
-        </div>
-        <div class="hero-card" role="button" tabindex="0" onclick="switchModule('agent')">
-          <div class="hero-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          </div>
-          <div class="hero-card-title">随机特工</div>
-          <div class="hero-card-desc">按角色筛选，一键随机抽取</div>
-          <div class="hero-card-preview">
-            <span class="preview-tag">30 特工</span>
-            <span class="preview-tag">冠军阵容</span>
-          </div>
-        </div>
-        <div class="hero-card" role="button" tabindex="0" onclick="switchModule('stats')">
-          <div class="hero-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
-          </div>
-          <div class="hero-card-title">内战专用</div>
-          <div class="hero-card-desc">挑战规则转盘，随机整活</div>
-          <div class="hero-card-preview">
-            <span class="preview-tag">50+ 规则</span>
-            <span class="preview-tag">历史记录</span>
-          </div>
-        </div>
-        <div class="hero-card" role="button" tabindex="0" onclick="switchModule('teamsplit')">
-          <div class="hero-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/></svg>
-          </div>
-          <div class="hero-card-title">内战分队</div>
-          <div class="hero-card-desc">10 人线上房间，段位 / 随机分队</div>
-          <div class="hero-card-preview">
-            <span class="preview-tag">需登录</span>
-            <span class="preview-tag">在线 Lobby</span>
+          <h1 class="hero-title">
+            <span class="hero-title-main">无畏契约</span><span class="hero-title-accent">战术工具集</span>
+          </h1>
+          <p class="hero-desc">选地图、抽特工、组队开黑。为每一场内战增加一点未知。</p>
+          <div class="hero-cta-row">
+            <button type="button" class="btn-tac btn-tac-primary" onclick="switchModule('wheel')">
+              <span class="btn-tac-text">开始随机选图</span>
+              <svg class="btn-tac-arrow" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
+                <path d="M3 9h11M10 4.5L14.5 9 10 13.5"/>
+              </svg>
+            </button>
+            <button type="button" class="btn-tac btn-tac-ghost" onclick="switchModule('teamsplit')">
+              <span class="btn-tac-text">进入内战分队</span>
+            </button>
           </div>
         </div>
-        <div class="hero-card" role="button" tabindex="0" onclick="switchModule('spy')">
-          <div class="hero-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          </div>
-          <div class="hero-card-title">内鬼模式</div>
-          <div class="hero-card-desc">秘密任务 · 身份翻转 · 戏剧揭晓</div>
-          <div class="hero-card-preview">
-            <span class="preview-tag">需登录</span>
-            <span class="preview-tag">12 个任务</span>
-          </div>
+
+        <div class="hero-right" aria-hidden="true">
+          <img class="hero-agent-art" src="assets/hero-jett.webp" alt="" width="569" height="1100" decoding="async" fetchpriority="high">
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- 随机选图内容 -->
-  <div class="content-layer" id="module-wheel" style="display:none;">
-    <div class="module-title">随机选图</div>
-    <div class="module-sub">选择数量,点击抽取,随机选取无畏契约地图</div>
-    <div class="map-count">
-      <span>抽取数量:</span>
-      <button class="mc-btn active" data-count="1">1</button>
-      <button class="mc-btn" data-count="2">2</button>
-      <button class="mc-btn" data-count="3">3</button>
-      <button class="mc-btn" data-count="4">4</button>
-      <button class="mc-btn" data-count="5">5</button>
+    <!-- 五个核心功能入口：// 战术工具 + 上三下二独立主题矩阵 -->
+    <div class="home-modules-wrap">
+      <div class="home-section-head">
+        <span class="section-slashes" aria-hidden="true">//</span>
+        <h2 class="section-zh">战术工具</h2>
+        <span class="section-rule" aria-hidden="true"></span>
+      </div>
+
+      <div class="feature-grid-top">
+        <!-- 01 随机选图 -->
+        <article class="feature-card card-map" role="button" tabindex="0" onclick="switchModule('wheel')">
+          <div class="fc-media">
+            <img class="fc-bg-img" src="assets/card-map-ascent.webp" alt="" loading="eager" decoding="async">
+            <div class="fc-scrim"></div>
+          </div>
+          <span class="fc-arrow" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 13L13 5M7 5h6v6"/></svg>
+          </span>
+          <div class="fc-content">
+            <span class="fc-num">01</span>
+            <h3 class="fc-title">随机选图</h3>
+            <p class="fc-desc">13 张地图抽取与 Ban 选</p>
+          </div>
+        </article>
+
+        <!-- 02 随机特工 -->
+        <article class="feature-card card-agent" role="button" tabindex="0" onclick="switchModule('agent')">
+          <div class="fc-media">
+            <div class="fc-fire-bg"></div>
+            <img class="fc-portrait-img" src="assets/card-phoenix.webp" alt="" loading="eager" decoding="async">
+            <div class="fc-scrim"></div>
+          </div>
+          <span class="fc-arrow" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 13L13 5M7 5h6v6"/></svg>
+          </span>
+          <div class="fc-content">
+            <span class="fc-num">02</span>
+            <h3 class="fc-title">随机特工</h3>
+            <p class="fc-desc">30 位特工筛选与冠军阵容</p>
+          </div>
+        </article>
+
+        <!-- 03 内战挑战 -->
+        <article class="feature-card card-challenge" role="button" tabindex="0" onclick="switchModule('stats')">
+          <div class="fc-media">
+            <img class="fc-bg-img fc-img-right" src="assets/card-challenge.webp" alt="" loading="eager" decoding="async">
+            <div class="fc-scrim"></div>
+          </div>
+          <span class="fc-arrow" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 13L13 5M7 5h6v6"/></svg>
+          </span>
+          <div class="fc-content">
+            <span class="fc-num">03</span>
+            <h3 class="fc-title">内战挑战</h3>
+            <p class="fc-desc">52 条随机抽取挑战规则</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="feature-grid-bottom">
+        <!-- 04 内战分队 -->
+        <article class="feature-card feature-card-wide card-teamsplit" role="button" tabindex="0" onclick="switchModule('teamsplit')">
+          <div class="fc-media">
+            <img class="fc-bg-img fc-img-right" src="assets/card-teamsplit.webp" alt="" loading="eager" decoding="async">
+            <div class="fc-vs-mark" aria-hidden="true">VS</div>
+            <div class="fc-scrim"></div>
+          </div>
+          <span class="fc-arrow" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 13L13 5M7 5h6v6"/></svg>
+          </span>
+          <div class="fc-content">
+            <div class="fc-num-row">
+              <span class="fc-num">04</span>
+              <span class="fc-auth-flag nav-lock">
+                <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><rect x="2.8" y="6.3" width="8.4" height="5.8"/><path d="M4.7 6.3V4.6a2.3 2.3 0 0 1 4.6 0v1.7"/></svg>
+                <span>需登录</span>
+              </span>
+            </div>
+            <h3 class="fc-title">内战分队</h3>
+            <p class="fc-desc">5V5 线上房间 · 段位平衡与随机组队</p>
+          </div>
+        </article>
+
+        <!-- 05 内鬼模式 -->
+        <article class="feature-card feature-card-wide card-spy" role="button" tabindex="0" onclick="switchModule('spy')">
+          <div class="fc-media">
+            <img class="fc-bg-img fc-img-right" src="assets/card-spy.webp" alt="" loading="eager" decoding="async">
+            <div class="fc-scrim"></div>
+          </div>
+          <span class="fc-arrow" aria-hidden="true">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 13L13 5M7 5h6v6"/></svg>
+          </span>
+          <div class="fc-content">
+            <div class="fc-num-row">
+              <span class="fc-num">05</span>
+              <span class="fc-auth-flag nav-lock">
+                <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><rect x="2.8" y="6.3" width="8.4" height="5.8"/><path d="M4.7 6.3V4.6a2.3 2.3 0 0 1 4.6 0v1.7"/></svg>
+                <span>需登录</span>
+              </span>
+            </div>
+            <h3 class="fc-title">内鬼模式</h3>
+            <p class="fc-desc">隐藏身份与秘密任务 · 赛后解密揭晓</p>
+          </div>
+        </article>
+      </div>
     </div>
-    <div class="ban-status" id="banStatus" style="display:flex;align-items:center;gap:10px;margin-bottom:16px;font-size:13px;color:var(--text-dim);justify-content:center;">
-      <span id="banCount"></span>
-      <button id="btnResetBan">重置</button>
+  </section>
+
+  <!-- ==================== 2. 随机选图 ==================== -->
+  <section class="content-layer page-section" id="module-wheel" style="display:none;" aria-label="随机选图">
+    <div class="page-head">
+      <div class="page-head-main">
+        <div class="page-kicker">MAP VETO // RANDOMIZER</div>
+        <h2 class="page-title">随机选图</h2>
+        <p class="page-sub">点击任意地图可禁用（BAN）或恢复，选择抽取数量后锁定本场对局地图。</p>
+      </div>
+      <div class="ban-status map-veto-bar" id="banStatus">
+        <div class="veto-metric">
+          <span class="veto-label">地图池状态</span>
+          <span class="veto-val" id="banCount">已禁用 0 / 13</span>
+        </div>
+        <div class="veto-metric">
+          <span class="veto-label">剩余可用</span>
+          <span class="veto-val veto-val-ok" id="availMapCount">13 张</span>
+        </div>
+        <button type="button" class="btn-tac-sm" id="btnResetBan">重置禁用</button>
+      </div>
     </div>
+
+    <!-- 抽取结果揭晓区（有结果时置顶视觉冲击展示） -->
+    <div class="map-results" id="mapResults" aria-live="polite"></div>
+
+    <!-- 地图矩阵 -->
     <div class="map-cards" id="mapCards"></div>
-    <button class="btn-spin" id="btnSpin" onclick="drawMaps()">随机抽取 🎰</button>
-    <div class="map-results" id="mapResults"></div>
-  </div>
 
-  <!-- 随机特工内容 -->
-  <div class="content-layer" id="module-agent" style="display:none;">
-    <div class="module-title">随机特工</div>
-    <div class="module-sub">筛选角色,选择数量,点击抽取</div>
-    <div class="agent-filters" id="agentFilters">
-      <button class="af-btn active" data-role="all">全部</button>
-      <button class="af-btn" data-role="决斗者">⚔️ 决斗者</button>
-      <button class="af-btn" data-role="先锋">🔍 先锋</button>
-      <button class="af-btn" data-role="控场者">💨 控场者</button>
-      <button class="af-btn" data-role="哨卫">🛡️ 哨卫</button>
+    <!-- 底部控制台 -->
+    <div class="action-dock map-dock">
+      <div class="dock-group map-count">
+        <span class="dock-label">抽取数量</span>
+        <div class="seg-control" role="group" aria-label="选择抽取地图数量">
+          <button type="button" class="mc-btn seg-btn active" data-count="1">1</button>
+          <button type="button" class="mc-btn seg-btn" data-count="2">2</button>
+          <button type="button" class="mc-btn seg-btn" data-count="3">3</button>
+          <button type="button" class="mc-btn seg-btn" data-count="4">4</button>
+          <button type="button" class="mc-btn seg-btn" data-count="5">5</button>
+        </div>
+      </div>
+      <button type="button" class="btn-spin btn-tac btn-tac-primary" id="btnSpin" onclick="drawMaps()">
+        <span class="btn-tac-text">开始随机选图</span>
+      </button>
     </div>
-    <div class="agent-count">
-      <span>抽取数量:</span>
-      <button class="ac-btn active" data-count="1">1</button>
-      <button class="ac-btn" data-count="2">2</button>
-      <button class="ac-btn" data-count="3">3</button>
-      <button class="ac-btn" data-count="4">4</button>
-      <button class="ac-btn" data-count="5">5</button>
-      <button class="ac-mode-btn" id="btnChampionComp">冠军阵容</button>
-    </div>
-    <div class="agent-grid" id="agentGrid"></div>
-    <button class="btn-spin" id="btnAgent" onclick="randomAgent()">随机抽取 🎲</button>
-    <div class="agent-results" id="agentResults"></div>
-  </div>
+  </section>
 
-  
-  <!-- 内战分队 -->
-  <div class="content-layer" id="module-teamsplit" style="display:none;">
-    <div class="module-title">内战分队</div>
-    <div class="module-sub">创建或加入房间，凑齐 10 人后随机分队</div>
-    <div class="teamsplit-room" id="teamsplitRoom">
-      <div class="teamsplit-create teamsplit-panel" id="teamsplitCreate">
-        <div class="teamsplit-panel-head">
-          <div>
-            <div class="teamsplit-panel-title">快速开房</div>
-            <div class="teamsplit-panel-sub">先创建自己的房间，或者输入房间码直接加入朋友的房间。</div>
+  <!-- ==================== 3. 随机特工 ==================== -->
+  <section class="content-layer page-section" id="module-agent" style="display:none;" aria-label="随机特工">
+    <div class="page-head">
+      <div class="page-head-main">
+        <div class="page-kicker">AGENT SELECT // ROSTER 30</div>
+        <h2 class="page-title">随机特工</h2>
+        <p class="page-sub">按职业筛选特工池，支持抽取 1–5 名特工或一键生成五人冠军阵容。</p>
+      </div>
+    </div>
+
+    <!-- 多人抽取 / 冠军阵容全宽横向战阵结果区 -->
+    <div class="agent-roster-stage" id="agentRosterStage" style="display:none;" aria-live="polite"></div>
+
+    <div class="agent-workspace">
+      <!-- 左侧 65%：职业筛选 + 放大头像矩阵 -->
+      <div class="agent-left-col">
+        <div class="agent-filters" id="agentFilters" role="tablist" aria-label="特工职业筛选">
+          <button type="button" class="af-btn active" data-role="all">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>
+            <span>全部特工</span>
+          </button>
+          <button type="button" class="af-btn" data-role="决斗者">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><path d="M13 3L5.5 10.5M3 13l2.5-2.5M4.5 8.5l3 3M9.5 3H13v3.5"/></svg>
+            <span>决斗者</span>
+          </button>
+          <button type="button" class="af-btn" data-role="先锋">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/></svg>
+            <span>先锋</span>
+          </button>
+          <button type="button" class="af-btn" data-role="控场者">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="6.2" cy="9.2" r="3.6"/><circle cx="10.2" cy="6.6" r="3.2"/></svg>
+            <span>控场者</span>
+          </button>
+          <button type="button" class="af-btn" data-role="哨卫">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><path d="M8 2L3 4.2v3.6c0 3.2 2.1 5.4 5 6.4 2.9-1 5-3.2 5-6.4V4.2L8 2z"/></svg>
+            <span>哨卫</span>
+          </button>
+        </div>
+
+        <div class="agent-grid" id="agentGrid"></div>
+      </div>
+
+      <!-- 右侧 35%：大幅立绘预览/结果舞台 + 抽取控制面板 -->
+      <aside class="agent-right-col">
+        <div class="agent-spotlight-panel" id="agentResults" aria-live="polite">
+          <!-- 默认展示当前悬停/首位特工立绘，抽中后切换锁定态 -->
+        </div>
+
+        <div class="agent-control-panel">
+          <div class="agent-count">
+            <span class="dock-label">抽取数量</span>
+            <div class="seg-control" role="group" aria-label="选择抽取特工数量">
+              <button type="button" class="ac-btn seg-btn active" data-count="1">1</button>
+              <button type="button" class="ac-btn seg-btn" data-count="2">2</button>
+              <button type="button" class="ac-btn seg-btn" data-count="3">3</button>
+              <button type="button" class="ac-btn seg-btn" data-count="4">4</button>
+              <button type="button" class="ac-btn seg-btn" data-count="5">5</button>
+            </div>
+          </div>
+
+          <button type="button" class="ac-mode-btn" id="btnChampionComp">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true">
+              <path d="M3 13.5h12M4 11l1.5-6.5L9 7.5l3.5-3L14 11H4z"/>
+            </svg>
+            <span>冠军阵容（5人标准位）</span>
+          </button>
+
+          <button type="button" class="btn-spin btn-tac btn-tac-primary agent-lock-btn" id="btnAgent" onclick="randomAgent()">
+            <span class="btn-tac-text">锁定随机特工</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== 4. 内战挑战 ==================== -->
+  <section class="content-layer page-section" id="module-stats" style="display:none;" aria-label="内战挑战">
+    <div class="page-head">
+      <div class="page-head-main">
+        <div class="page-kicker">RANDOM CHALLENGE // TACTICAL PROTOCOL</div>
+        <h2 class="page-title">内战挑战</h2>
+        <p class="page-sub">抽取全员或单局特殊限制规则，快速制造对局变数。</p>
+      </div>
+    </div>
+
+    <div class="challenge-machine">
+      <div class="machine-frame" id="machineFrame">
+        <div class="machine-header">
+          <div class="machine-id-wrap">
+            <span class="machine-label">MISSION PROTOCOL</span>
+            <span class="machine-protocol-id" id="challengeProtocolId">#--</span>
+          </div>
+          <div class="machine-status" id="challengeStatusBadge">
+            <span class="status-dot"></span>
+            <span id="challengeStatusText">STANDBY</span>
           </div>
         </div>
+
+        <div class="machine-display">
+          <span class="display-corner dc-tl" aria-hidden="true"></span>
+          <span class="display-corner dc-tr" aria-hidden="true"></span>
+          <span class="display-corner dc-bl" aria-hidden="true"></span>
+          <span class="display-corner dc-br" aria-hidden="true"></span>
+          <div class="machine-text idle" id="challengeText">等待指令 · 点击下方按钮抽取挑战规则</div>
+        </div>
+
+        <div class="machine-footer">
+          <div class="machine-meta-info">
+            <span class="machine-pool-info" id="challengePoolCount">规则库 52 条</span>
+            <span class="challenge-count" id="challengeCount"></span>
+          </div>
+          <div class="machine-controls">
+            <button type="button" class="btn-machine btn-tac btn-tac-primary" id="btnChallengeSpin" onclick="spinChallenge()">
+              <span class="btn-tac-text">抽取挑战规则</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="challenge-history-wrap" id="challengeHistoryWrap" style="display:none;">
+        <div class="history-head">
+          <span class="history-kicker">RECENT LOGS</span>
+          <span class="history-title">本场抽取记录</span>
+        </div>
+        <div class="challenge-history" id="challengeHistory"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. 内战分队 ==================== -->
+  <section class="content-layer page-section" id="module-teamsplit" style="display:none;" aria-label="内战分队">
+    <div class="page-head">
+      <div class="page-head-main">
+        <div class="page-kicker">CUSTOM MATCH // 5V5 LOBBY</div>
+        <h2 class="page-title">内战分队</h2>
+        <p class="page-sub">创建或加入 10 人在线对局房间，支持按段位实力平衡或随机分队。</p>
+      </div>
+    </div>
+
+    <div class="teamsplit-room" id="teamsplitRoom">
+      <!-- 视图 1：开房 / 加入 -->
+      <div class="teamsplit-create teamsplit-panel" id="teamsplitCreate">
         <div class="teamsplit-create-grid">
-          <button class="btn-spin teamsplit-primary-btn" id="btnCreateRoom" onclick="createRoom()">创建房间</button>
-          <div class="teamsplit-join-card">
-            <div class="teamsplit-join-label">加入已有房间</div>
+          <div class="ts-action-card ts-action-create">
+            <div class="ts-card-tag">HOST MATCH</div>
+            <h3 class="teamsplit-panel-title">创建自定义房间</h3>
+            <p class="teamsplit-panel-sub">生成 6 位专属房间码分享给队友，由房主统筹分队模式并同步结果。</p>
+            <button type="button" class="btn-spin btn-tac btn-tac-primary teamsplit-primary-btn" id="btnCreateRoom" onclick="createRoom()">
+              <span class="btn-tac-text">创建新房间</span>
+            </button>
+          </div>
+
+          <div class="ts-action-card teamsplit-join-card">
+            <div class="ts-card-tag">JOIN LOBBY</div>
+            <h3 class="teamsplit-panel-title">加入已有房间</h3>
+            <p class="teamsplit-panel-sub">输入房主提供的 6 位大写房间码，实时同步当前大厅玩家名单。</p>
             <div class="teamsplit-join-row">
-              <input class="teamsplit-input" id="roomCodeInput" type="text" placeholder="输入 6 位房间码" maxlength="6">
-              <button class="btn-machine teamsplit-inline-btn" onclick="joinRoom()">加入</button>
+              <input class="teamsplit-input" id="roomCodeInput" type="text" placeholder="输入 6 位房间码" maxlength="6" autocomplete="off" onkeydown="if(event.key==='Enter')joinRoom()">
+              <button type="button" class="btn-machine btn-tac btn-tac-primary teamsplit-inline-btn" onclick="joinRoom()">加入房间</button>
             </div>
           </div>
         </div>
       </div>
+
+      <!-- 视图 2：房间大厅 -->
       <div class="teamsplit-lobby teamsplit-panel" id="teamsplitLobby" style="display:none;">
-        <div class="teamsplit-panel-head">
-          <div>
-            <div class="teamsplit-panel-title">房间大厅</div>
+        <div class="lobby-banner">
+          <div class="lobby-code-block">
+            <span class="lobby-code-label">ROOM CODE / 房间码</span>
+            <div class="teamsplit-room-code">
+              <span id="roomCodeDisplay" role="button" tabindex="0" aria-label="复制房间码" onclick="copyRoomCode()">-</span>
+              <button type="button" class="btn-tac-sm" onclick="copyRoomCode()" aria-label="复制房间码">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><rect x="5" y="5" width="8.5" height="8.5"/><path d="M11 5V2.5H2.5V11H5"/></svg>
+                <span>复制</span>
+              </button>
+            </div>
+          </div>
+          <div class="lobby-status-block">
+            <div class="teamsplit-count-badge">
+              <span class="status-dot"></span>
+              <span>已就绪 <strong id="playerCount">0</strong> / 10</span>
+            </div>
             <div class="teamsplit-panel-sub" id="teamsplitHostHint">加入后可查看房主权限</div>
           </div>
-          <div class="teamsplit-count-badge">已加入 <span id="playerCount">0</span>/10</div>
         </div>
-        <div class="teamsplit-room-code">房间码 <span id="roomCodeDisplay" role="button" tabindex="0" aria-label="复制房间码" onclick="copyRoomCode()">-</span></div>
+
         <div class="teamsplit-player-list" id="playerList"></div>
+
         <div class="teamsplit-lobby-controls">
           <div class="teamsplit-join-row">
             <input class="teamsplit-input" id="playerNameInput" type="text" placeholder="输入你的名字" maxlength="12" style="display:none;" value="auto">
-            <select class="teamsplit-select" id="playerRankSelect" onchange="if(this.value)autoJoinLobby()" style="display:none;">
-              <option value="">选择段位</option>
+            <select class="teamsplit-select" id="playerRankSelect" onchange="if(this.value)autoJoinLobby()" style="display:none;" aria-label="选择你的段位">
+              <option value="">选择你的当前段位</option>
               <option value="1">黑铁</option>
               <option value="2">青铜</option>
               <option value="3">白银</option>
@@ -590,216 +592,256 @@
               <option value="8">神话</option>
               <option value="9">赋能</option>
             </select>
-            <button class="btn-machine teamsplit-inline-btn" id="btnJoinLobby" onclick="joinLobby()" style="display:none;">加入分队</button>
+            <button type="button" class="btn-machine btn-tac btn-tac-primary teamsplit-inline-btn" id="btnJoinLobby" onclick="joinLobby()" style="display:none;">加入分队</button>
           </div>
         </div>
+
         <div class="teamsplit-action-stack">
-          <div style="display:flex;gap:12px;width:100%;">
-            <button class="btn-spin teamsplit-primary-btn" id="btnDoSplitRank" onclick="doSplit('rank')" disabled>段位分队 ⚖️</button>
-            <button class="btn-spin teamsplit-primary-btn" id="btnDoSplitRandom" onclick="doSplit('random')" disabled>随机分队 🎲</button>
+          <div class="lobby-split-btns">
+            <button type="button" class="btn-spin btn-tac btn-tac-primary teamsplit-primary-btn" id="btnDoSplitRank" onclick="doSplit('rank')" disabled>段位平衡分队</button>
+            <button type="button" class="btn-spin btn-tac btn-tac-secondary teamsplit-primary-btn" id="btnDoSplitRandom" onclick="doSplit('random')" disabled>完全随机分队</button>
           </div>
-          <button class="btn-machine teamsplit-secondary-btn" onclick="leaveRoom()">离开房间</button>
+          <button type="button" class="btn-tac-ghost-sm teamsplit-secondary-btn" onclick="leaveRoom()">离开房间</button>
         </div>
       </div>
+
+      <!-- 视图 3：5V5 对决结果 -->
       <div class="teamsplit-result teamsplit-panel" id="teamsplitResult" style="display:none;">
         <div class="teamsplit-panel-head teamsplit-result-head">
           <div>
-            <div class="teamsplit-panel-title">分队结果</div>
-            <div class="teamsplit-panel-sub">本轮名单已经生成，可以直接开打或重新分队。</div>
+            <div class="ts-card-tag">MATCH READY</div>
+            <h3 class="teamsplit-panel-title">5V5 阵营分配结果</h3>
+            <p class="teamsplit-panel-sub">阵容已同步给房间内所有成员，可直接开局、重新分队或开启内鬼模式。</p>
           </div>
         </div>
+
         <div class="teamsplit-teams">
-          <div class="teamsplit-team">
-            <div class="teamsplit-team-header team-a">🔴 A队</div>
+          <div class="teamsplit-team team-box-a">
+            <div class="teamsplit-team-header team-a">
+              <span class="team-en">TEAM ALPHA</span>
+              <span class="team-zh">A 队 · 进攻方</span>
+            </div>
             <div class="teamsplit-team-players" id="teamAPlayers"></div>
           </div>
-          <div class="teamsplit-vs">VS</div>
-          <div class="teamsplit-team">
-            <div class="teamsplit-team-header team-b">🔵 B队</div>
+
+          <div class="teamsplit-vs" aria-hidden="true">VS</div>
+
+          <div class="teamsplit-team team-box-b">
+            <div class="teamsplit-team-header team-b">
+              <span class="team-en">TEAM OMEGA</span>
+              <span class="team-zh">B 队 · 防守方</span>
+            </div>
             <div class="teamsplit-team-players" id="teamBPlayers"></div>
           </div>
         </div>
-        <div class="teamsplit-action-row">
-          <button class="btn-machine" id="btnResetSplit" onclick="resetSplit()">重新分队</button>
-          <button class="btn-spy-mode" id="btnOpenSpy" onclick="openSpyMode()">🕵️ 内鬼模式</button>
-          <button class="btn-machine teamsplit-secondary-btn" onclick="leaveRoom()">离开房间</button>
+
+        <div class="teamsplit-action-row result-actions">
+          <button type="button" class="btn-tac btn-tac-ghost" id="btnResetSplit" onclick="resetSplit()">重新分队</button>
+          <button type="button" class="btn-spy-mode btn-tac" id="btnOpenSpy" onclick="openSpyMode()">开启内鬼模式</button>
+          <button type="button" class="btn-tac-ghost-sm teamsplit-secondary-btn" onclick="leaveRoom()">离开房间</button>
         </div>
       </div>
-      <!-- 内鬼模式面板 -->
-      <div class="teamsplit-spy teamsplit-panel" id="teamsplitSpy" style="display:none;">
+
+      <!-- 视图 4：分队桥接内鬼面板 -->
+      <div class="teamsplit-spy teamsplit-panel spy-dossier-shell" id="teamsplitSpy" style="display:none;">
         <div class="teamsplit-panel-head">
           <div>
-            <div class="teamsplit-panel-title">🕵️ 内鬼模式</div>
-            <div class="teamsplit-panel-sub" id="spyInitHint">每队将有一名隐藏的内鬼，目标是让自己的队伍输掉比赛</div>
+            <div class="spy-kicker">CLASSIFIED // BRIDGE OPERATION</div>
+            <h3 class="teamsplit-panel-title">内鬼模式 · 机密行动</h3>
+            <p class="teamsplit-panel-sub" id="spyInitHint">每队将秘密指定一名内鬼，目标是隐藏身份并让己方队伍落败。</p>
           </div>
-          <button class="btn-machine teamsplit-secondary-btn" onclick="closeSpyMode()" style="min-height:36px;padding:6px 16px;font-size:13px;">← 返回</button>
+          <button type="button" class="btn-tac-sm" onclick="closeSpyMode()">返回分队结果</button>
         </div>
-        <!-- 1. 初始:等房主开始 -->
+
+        <!-- 4.1 初始等待 -->
         <div id="spyInit">
           <div class="spy-init-card">
-            <div class="spy-init-icon">🕵️</div>
-            <div class="spy-init-title">准备开启内鬼模式</div>
-            <div class="spy-init-sub">房主点击下方按钮，系统将随机从每队各选一人作为内鬼</div>
+            <div class="spy-init-title">行动待命</div>
+            <p class="spy-init-sub">房主点击下方按钮后，服务端将从双方阵营各随机抽选一名隐藏内鬼，绝不向客户端暴露他人身份。</p>
             <div class="spy-team-preview">
-              <div class="spy-team-col">
-                <div class="spy-team-label team-a">🔴 A队</div>
+              <div class="spy-team-col spy-col-a">
+                <div class="spy-team-label team-a">TEAM A · 红方</div>
                 <div class="spy-team-players" id="spyTeamAList"></div>
               </div>
-              <div class="spy-team-col">
-                <div class="spy-team-label team-b">🔵 B队</div>
+              <div class="spy-team-col spy-col-b">
+                <div class="spy-team-label team-b">TEAM B · 蓝方</div>
                 <div class="spy-team-players" id="spyTeamBList"></div>
               </div>
             </div>
-            <button class="btn-spin" id="btnStartSpy" onclick="assignSpies()" disabled>等待房主开始...</button>
+            <button type="button" class="btn-spin btn-tac btn-tac-primary" id="btnStartSpy" onclick="assignSpies()" disabled>等待房主开启...</button>
           </div>
         </div>
-        <!-- 2. 分配中 -->
+
+        <!-- 4.2 解密中 -->
         <div id="spyAssigning" style="display:none;">
           <div class="spy-status-card">
-            <div class="spy-status-icon">🎰</div>
-            <div class="spy-status-text">正在分配内鬼身份...</div>
+            <div class="spy-scanner" aria-hidden="true"></div>
+            <div class="spy-status-text">正在加密分发行动身份...</div>
           </div>
         </div>
-        <!-- 3. 游戏中:内鬼/正常玩家面板 -->
+
+        <!-- 4.3 游戏中个人密令 -->
         <div id="spyPlaying" style="display:none;">
           <div class="spy-playing-layout">
-            <!-- 正常玩家面板 -->
             <div class="spy-card spy-card-normal" id="spyNormalPanel">
-              <div class="spy-card-head">🎮 普通玩家</div>
+              <div class="spy-card-stamp">AGENT CLEARANCE</div>
+              <div class="spy-card-head">普通队员</div>
               <div class="spy-card-body">
-                <p>你是一名普通队员，目标是与队伍一起赢得比赛。</p>
-                <p class="spy-hint">但请注意——你的队伍中可能潜伏着一名内鬼。</p>
-                <p class="spy-hint">观察队友是否有异常行为，赛后可以投票揭晓。</p>
+                <p>你是阵营中的普通队员，核心目标是协助队友赢下本场比赛。</p>
+                <p class="spy-hint">请注意：你的队伍中潜伏着一名内鬼，留意异常经济、报点或失误行为。</p>
+                <p class="spy-hint">对局结束后由房主统一揭晓全员身份。</p>
               </div>
             </div>
-            <!-- 内鬼面板 -->
+
             <div class="spy-card spy-card-traitor" id="spyIdentityPanel">
-              <div class="spy-card-head">🕵️ 你是内鬼！</div>
+              <div class="spy-card-stamp spy-stamp-danger">TOP SECRET // IMPOSTOR</div>
+              <div class="spy-card-head">你是本队内鬼</div>
               <div class="spy-card-body">
                 <div class="spy-identity-row">
-                  <span>所属队伍：</span><strong id="spyTeamLabel">-</strong>
+                  <span class="spy-meta-k">所属阵营</span>
+                  <strong id="spyTeamLabel">-</strong>
                 </div>
                 <div class="spy-identity-row">
-                  <span>你的目标：</span><strong style="color:var(--accent2)">让你的队伍输掉比赛</strong>
+                  <span class="spy-meta-k">行动目标</span>
+                  <strong class="spy-goal-text">隐藏身份并让己方队伍落败</strong>
                 </div>
                 <div class="spy-task-card">
-                  <div class="spy-task-label">🎯 你的秘密任务</div>
+                  <div class="spy-task-label">SECRET DIRECTIVE // 秘密任务</div>
                   <div class="spy-task-main">
-                    <span class="spy-task-icon" id="spyTaskIcon">-</span>
+                    <span class="spy-task-icon" id="spyTaskIcon" style="display:none;"></span>
                     <span class="spy-task-title" id="spyTaskTitle">-</span>
                   </div>
                   <div class="spy-task-desc" id="spyTaskDesc">-</div>
                 </div>
-                <p class="spy-warning">⚠️ 注意隐蔽！如果被队友识破，你将在赛后投票中被踢出。</p>
+                <p class="spy-warning">注意隐蔽：请勿在语音或公屏提前泄露身份，赛后由房主统一解密。</p>
               </div>
             </div>
           </div>
           <div class="spy-action-row">
-            <button class="btn-spin" id="btnRevealSpies" onclick="revealSpies()" style="display:none;background:var(--accent2)">揭晓内鬼 🎭</button>
+            <button type="button" class="btn-spin btn-tac btn-spy-reveal" id="btnRevealSpies" onclick="revealSpies()" style="display:none;">解密并揭晓内鬼</button>
           </div>
         </div>
-        <!-- 4. 揭晓结果 -->
+
+        <!-- 4.4 赛后揭晓 -->
         <div id="spyRevealed" style="display:none;">
           <div class="spy-reveal-card">
-            <div class="spy-reveal-icon">🎭</div>
-            <div class="spy-reveal-title">内鬼身份揭晓！</div>
+            <div class="spy-kicker">DECLASSIFIED // RESULT</div>
+            <div class="spy-reveal-title">内鬼身份已解密</div>
             <div class="spy-reveal-teams">
               <div class="spy-reveal-col">
-                <div class="spy-reveal-team team-a">🔴 A队内鬼</div>
+                <div class="spy-reveal-team team-a">TEAM A 内鬼</div>
                 <div class="spy-reveal-name" id="revealSpyA">-</div>
                 <div class="spy-reveal-task" id="revealTaskA">-</div>
               </div>
               <div class="spy-reveal-col">
-                <div class="spy-reveal-team team-b">🔵 B队内鬼</div>
+                <div class="spy-reveal-team team-b">TEAM B 内鬼</div>
                 <div class="spy-reveal-name" id="revealSpyB">-</div>
                 <div class="spy-reveal-task" id="revealTaskB">-</div>
               </div>
             </div>
-            <p class="spy-reveal-rule">内鬼所在队伍输掉比赛 → 内鬼获胜<br>内鬼队伍赢得比赛 → 队员获胜</p>
+            <p class="spy-reveal-rule">内鬼所在队伍输掉比赛 → 内鬼获胜 &nbsp;|&nbsp; 内鬼所在队伍赢得比赛 → 队员获胜</p>
           </div>
         </div>
       </div>
     </div>
-  </div>
-  <!-- 内战专用 - 转盘 -->
-  <div class="content-layer" id="module-stats" style="display:none;">
-    <div class="module-title">内战专用</div>
-    <div class="module-sub">内战转盘 · 随机抽取挑战规则</div>
-    <div class="challenge-machine">
-      <div class="machine-deco"><span class="machine-dot"></span><span class="machine-dot"></span><span class="machine-dot"></span></div>
-      <div class="machine-frame">
-        <div class="machine-label">RANDOM CHALLENGE</div>
-        <div class="machine-display">
-          <div class="machine-text idle" id="challengeText">点击下方按钮 抽取挑战规则</div>
-        </div>
-        <div class="machine-controls">
-          <button class="btn-machine" id="btnChallengeSpin" onclick="spinChallenge()">随机抽取</button>
-        </div>
+  </section>
+
+  <!-- ==================== 6. 独立内鬼模式 ==================== -->
+  <section class="content-layer page-section spy-theme-zone" id="module-spy" style="display:none;" aria-label="内鬼模式">
+    <div class="page-head">
+      <div class="page-head-main">
+        <div class="page-kicker spy-kicker">CLASSIFIED // COVERT OPERATION</div>
+        <h2 class="page-title">内鬼模式</h2>
+        <p class="page-sub">创建或加入加密行动房间，全员独立接收任务，内鬼身份由服务端严格隔离。</p>
       </div>
-      <div class="challenge-count" id="challengeCount"></div>
-      <div class="challenge-history" id="challengeHistory"></div>
     </div>
-  </div>
-  <!-- 独立内鬼模式 -->
-  <div class="content-layer" id="module-spy" style="display:none;">
-    <div class="module-title">内鬼模式</div>
-    <div class="module-sub">创建或加入线上房间，体验内鬼模式</div>
 
     <!-- 入口选择 -->
-    <div id="spyStandaloneEntry" style="width:100%;max-width:100%;">
+    <div id="spyStandaloneEntry" class="spy-entry-wrap">
       <div class="spy-entry-cards">
-        <div class="spy-entry-card spy-entry-primary" role="button" tabindex="0" onclick="createSpyLobby()">
-          <div class="spy-entry-icon">🚀</div>
-          <div class="spy-entry-title">创建线上房间</div>
-          <div class="spy-entry-desc">创建房间 → 群友加入 → 分队 → 自动内鬼</div>
-        </div>
-        <div class="spy-entry-card" role="button" tabindex="0" onclick="showJoinRoomView()">
-          <div class="spy-entry-icon">🔗</div>
-          <div class="spy-entry-title">加入线上房间</div>
-          <div class="spy-entry-desc">输入房间码加入，登录后查看内鬼身份</div>
-        </div>
+        <article class="spy-entry-card spy-entry-primary" role="button" tabindex="0" onclick="createSpyLobby()">
+          <div class="spy-entry-badge">RECOMMENDED</div>
+          <div class="spy-entry-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">
+              <path d="M14 4v20M4 14h20"/><rect x="3" y="3" width="22" height="22"/>
+            </svg>
+          </div>
+          <h3 class="spy-entry-title">创建线上机密房间</h3>
+          <p class="spy-entry-desc">生成房间码邀请队友加入，房主分配 A / B 阵营后自动下发加密身份与秘密任务。</p>
+          <div class="spy-entry-flow">创建房间 → 队友加入 → 分配阵营 → 加密发牌</div>
+        </article>
+
+        <article class="spy-entry-card" role="button" tabindex="0" onclick="showJoinRoomView()">
+          <div class="spy-entry-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">
+              <path d="M11 17l6-6M13 7h8v8M15 21H7v-8"/>
+            </svg>
+          </div>
+          <h3 class="spy-entry-title">输入房间码加入</h3>
+          <p class="spy-entry-desc">输入房主发布的房间码快速接入大厅，开局后仅能查看属于你自己的身份与任务。</p>
+          <div class="spy-entry-flow">输入房间码 → 同步大厅 → 查看个人密令</div>
+        </article>
       </div>
     </div>
-    <!-- 加入房间（独立全屏视图） -->
-    <div id="spyJoinRoomView" style="display:none;width:100%;max-width:480px;">
-      <div class="spy-setup-card">
+
+    <!-- 加入房间视图 -->
+    <div id="spyJoinRoomView" class="spy-join-wrap" style="display:none;">
+      <div class="spy-setup-card spy-dossier-shell">
         <div class="spy-setup-head">
-          <span>🔗 输入房间码</span>
-          <button class="spy-setup-back" onclick="backToSpyEntry()">← 返回</button>
+          <div>
+            <div class="spy-kicker">ACCESS CODE</div>
+            <span>接入机密房间</span>
+          </div>
+          <button type="button" class="spy-setup-back" onclick="backToSpyEntry()">← 返回</button>
         </div>
         <div class="spy-setup-input-row">
-          <input class="teamsplit-input" id="joinRoomCodeInput" type="text" placeholder="输入6位房间码" maxlength="8" style="text-transform:uppercase;" onkeydown="if(event.key==='Enter')joinSpyLobby(this.value)">
-          <button class="btn-machine teamsplit-inline-btn" onclick="joinSpyLobby(document.getElementById('joinRoomCodeInput').value)" style="min-height:48px;">加入</button>
+          <input class="teamsplit-input" id="joinRoomCodeInput" type="text" placeholder="输入 6 位房间码" maxlength="8" autocomplete="off" style="text-transform:uppercase;" onkeydown="if(event.key==='Enter')joinSpyLobby(this.value)">
+          <button type="button" class="btn-machine btn-tac btn-tac-primary teamsplit-inline-btn" onclick="joinSpyLobby(document.getElementById('joinRoomCodeInput').value)">接入房间</button>
         </div>
-        <div style="font-size:12px;color:var(--text-dim);text-align:center;">发起人在手动组队中分配内鬼后发布的房间码</div>
+        <p class="spy-join-hint">支持断线重连：游戏进行中若误刷新页面，输入同一房间码即可恢复原身份。</p>
       </div>
     </div>
-    <!-- 在线 Lobby 房间 -->
-    <div id="spyLobbyView" style="display:none;width:100%;max-width:660px;"></div>
-  </div>
+
+    <!-- 在线 Lobby 房间容器（由 spy-mode.js 渲染） -->
+    <div id="spyLobbyView" class="spy-lobby-wrap" style="display:none;"></div>
+  </section>
+
 </main>
-<button id="themeToggle" aria-label="切换主题" title="切换主题">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-</button>
+
+<!-- ===== 极简战术页脚 ===== -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-left">
+      <span class="footer-brand">VALORANT INHOUSE TACTICAL TOOLKIT</span>
+      <span class="footer-sep">/</span>
+      <span class="footer-ver">V4.6.5</span>
+    </div>
+    <div class="footer-right">
+      <a class="sidebar-feedback-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
+    </div>
+  </div>
+</footer>
+
 <div id="globalToast" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="app-data.js?v=13"></script>
-  <script type="module" src="auth.js?v=30"></script>
-  <script type="module" src="teamsplit.js?v=22"></script>
-  <script type="module" src="spy-mode.js?v=24"></script>
-  <script defer src="app.js?v=19"></script>
-
-<!-- 登录弹窗 -->
+<!-- ===== 登录 / 注册弹窗 ===== -->
 <div class="auth-overlay" id="authOverlay" role="dialog" aria-modal="true" aria-labelledby="authTitle" style="display:none;" onclick="if(event.target===this)toggleAuthOverlay()">
   <div class="auth-card">
-    <div class="auth-close" onclick="toggleAuthOverlay()">✕</div>
-    <div class="auth-logo">V</div>
+    <button type="button" class="auth-close" onclick="toggleAuthOverlay()" aria-label="关闭弹窗">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 4l10 10M14 4L4 14"/></svg>
+    </button>
+    <div class="auth-logo" aria-hidden="true">
+      <svg viewBox="0 0 28 28" fill="none">
+        <path d="M3 5.5L12.6 22.5H17.2L7.6 5.5H3Z" fill="currentColor"/>
+        <path d="M25 5.5H20.2L15.4 14L17.8 18.2L25 5.5Z" fill="currentColor"/>
+      </svg>
+    </div>
     <div class="auth-title" id="authTitle">欢迎回来</div>
     <div class="auth-subtitle" id="authSubtitle">用昵称和密码登录</div>
     <div class="auth-form">
-      <input class="auth-input" id="authNickname" type="text" placeholder="昵称" autocomplete="username">
+      <input class="auth-input" id="authNickname" type="text" placeholder="昵称" maxlength="12" autocomplete="username">
       <input class="auth-input" id="authPassword" type="password" placeholder="密码（至少6位）" autocomplete="current-password" onkeydown="if(event.key==='Enter')handleAuthSubmit()">
-      <select class="auth-input" id="authRank" style="display:none;">
+      <select class="auth-input" id="authRank" style="display:none;" aria-label="选择你的段位" required>
         <option value="">选择段位</option>
         <option value="1">黑铁</option>
         <option value="2">青铜</option>
@@ -813,21 +855,28 @@
       </select>
       <div id="authTurnstile" style="display:none;"></div>
       <div class="auth-error" id="authError"></div>
-      <button class="auth-btn" id="authSubmitBtn" onclick="handleAuthSubmit()">登录</button>
+      <button type="button" class="auth-btn btn-tac btn-tac-primary" id="authSubmitBtn" onclick="handleAuthSubmit()">登录</button>
       <div class="auth-switch" id="authSwitchText">没有账号？<span class="auth-switch-link" onclick="setAuthMode('signup')">去注册</span></div>
     </div>
   </div>
 </div>
 
-<!-- 修改段位弹窗 -->
+<!-- ===== 修改段位弹窗 ===== -->
 <div class="auth-overlay" id="rankEditOverlay" role="dialog" aria-modal="true" aria-labelledby="rankEditTitle" style="display:none;" onclick="if(event.target===this)closeRankEdit()">
   <div class="auth-card">
-    <div class="auth-close" onclick="closeRankEdit()">✕</div>
-    <div class="auth-logo">V</div>
+    <button type="button" class="auth-close" onclick="closeRankEdit()" aria-label="关闭弹窗">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 4l10 10M14 4L4 14"/></svg>
+    </button>
+    <div class="auth-logo" aria-hidden="true">
+      <svg viewBox="0 0 28 28" fill="none">
+        <path d="M3 5.5L12.6 22.5H17.2L7.6 5.5H3Z" fill="currentColor"/>
+        <path d="M25 5.5H20.2L15.4 14L17.8 18.2L25 5.5Z" fill="currentColor"/>
+      </svg>
+    </div>
     <div class="auth-title" id="rankEditTitle">修改段位</div>
-    <div class="auth-subtitle" id="rankEditSubtitle">更新你的当前段位</div>
+    <div class="auth-subtitle" id="rankEditSubtitle">更新你的当前竞技段位</div>
     <div class="auth-form">
-      <select class="auth-input" id="rankEditSelect">
+      <select class="auth-input" id="rankEditSelect" aria-label="选择新段位">
         <option value="1">黑铁</option>
         <option value="2">青铜</option>
         <option value="3">白银</option>
@@ -839,9 +888,15 @@
         <option value="9">赋能</option>
       </select>
       <div class="auth-error" id="rankEditError"></div>
-      <button class="auth-btn" id="rankEditSaveBtn" onclick="saveRankEdit()">保存</button>
+      <button type="button" class="auth-btn btn-tac btn-tac-primary" id="rankEditSaveBtn" onclick="saveRankEdit()">保存修改</button>
     </div>
   </div>
 </div>
+
+<script src="app-data.js?v=14"></script>
+<script type="module" src="auth.js?v=41"></script>
+<script type="module" src="teamsplit.js?v=41"></script>
+<script type="module" src="spy-mode.js?v=41"></script>
+<script defer src="app.js?v=41"></script>
 </body>
 </html>

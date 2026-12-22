@@ -116,22 +116,28 @@ function onAuthSuccess() {
   updateSidebar();
 }
 
-// 点击侧边栏登录按钮
+// 打开登录或注册弹窗（支持直接进入登录或注册）
+function openAuthModal(mode) {
+  closeRankEdit();
+  const el = document.getElementById('authOverlay');
+  if (!el) return;
+  el.style.display = '';
+  document.getElementById('authError').textContent = '';
+  document.getElementById('authNickname').value = '';
+  document.getElementById('authPassword').value = '';
+  setAuthMode(mode === 'signup' ? 'signup' : 'signin');
+  const nick = document.getElementById('authNickname');
+  if (nick) setTimeout(function() { nick.focus(); }, 50);
+}
+
+// 点击导航栏登录按钮
 function toggleAuthOverlay() {
   closeRankEdit();
   const el = document.getElementById('authOverlay');
   if (el.style.display === 'none') {
-    el.style.display = '';
-    document.getElementById('authError').textContent = '';
-    document.getElementById('authNickname').value = '';
-    document.getElementById('authPassword').value = '';
-    setAuthMode('signin');
-    const nick = document.getElementById('authNickname');
-    if (nick) setTimeout(function() { nick.focus(); }, 50);
+    openAuthModal('signin');
   } else {
     el.style.display = 'none';
-    const entry = document.getElementById('authSidebarEntry');
-    if (entry) entry.focus();
   }
 }
 
@@ -364,7 +370,7 @@ async function loadCaptcha() {
     container.textContent = '';
     container.removeAttribute('style');
     const tip = document.createElement('div');
-    tip.style.cssText = 'font-size:12px;color:#ffb4b4;line-height:1.5;';
+    tip.style.cssText = 'font-size:12px;color:var(--accent-text);line-height:1.5;';
     tip.textContent = '人机验证加载失败：' + (e && e.message ? e.message : '未知错误');
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -393,6 +399,7 @@ async function verifyCaptcha(answer) {
 
 // 暴露
 window.initAuth = initAuth;
+window.openAuthModal = openAuthModal;
 window.toggleAuthOverlay = toggleAuthOverlay;
 window.doSignOut = doSignOut;
 window.handleAuthSubmit = handleAuthSubmit;
