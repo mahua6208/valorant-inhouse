@@ -1,5 +1,17 @@
 ﻿const VALORANT_API = 'https://media.valorant-api.com';
 
+function assetSlug(en) {
+  return String(en || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+function getMapThumb(m) { return 'assets/maps/thumb/' + assetSlug(m.en) + '.webp'; }
+function getMapFull(m) { return 'assets/maps/full/' + assetSlug(m.en) + '.webp'; }
+function getAgentIcon(a) { return 'assets/agents/icons/' + assetSlug(a.en) + '.webp'; }
+function getAgentPortrait(a) { return 'assets/agents/portraits/' + assetSlug(a.en) + '.webp'; }
+window.getMapThumb = getMapThumb;
+window.getMapFull = getMapFull;
+window.getAgentIcon = getAgentIcon;
+window.getAgentPortrait = getAgentPortrait;
+
 const maps = [
   {cn:'亚海悬城',en:'Ascent',roleColor:'#2dd4bf',img:'https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png'},
   {cn:'源工重镇',en:'Bind',roleColor:'#c8885c',img:'https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/splash.png'},

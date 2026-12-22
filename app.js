@@ -162,10 +162,11 @@ function renderMapCards() {
   c.innerHTML = maps.map((m, idx) => {
     const b = bannedSet.has(m.en);
     const num = String(idx + 1).padStart(2, '0');
+    const thumb = getMapThumb(m);
     return (
       `<div class="map-card${b ? ' banned' : ''}" data-map="${m.en}" role="button" tabindex="0" aria-pressed="${b}" onclick="toggleBanMap('${m.en}')">` +
         `<div class="map-card-media skeleton-box">` +
-          `<img src="${m.img}" alt="${m.cn} ${m.en}" loading="lazy" decoding="async" onload="this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')" onerror="this.src='${MAP_FALLBACK_SVG}';this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')">` +
+          `<img src="${thumb}" alt="${m.cn} ${m.en}" loading="eager" decoding="async" onload="this.parentElement.classList.remove('skeleton-box')" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${m.img}';}else{this.onerror=null;this.src='${MAP_FALLBACK_SVG}';this.parentElement.classList.remove('skeleton-box');}">` +
         `</div>` +
         `<div class="map-card-scrim"></div>` +
         `<div class="map-card-top"><span class="map-card-idx">${num}</span><span class="map-card-state" translate="no">${b ? 'BANNED' : 'ACTIVE'}</span></div>` +
@@ -284,7 +285,7 @@ function showMapResults(w) {
     `<div class="map-result-grid${isSingle ? ' is-single' : ''}">` +
       w.map((m, i) => (
         `<div class="map-result-card" data-map="${m.en}">` +
-          `<img src="${m.img}" alt="${m.cn}" loading="eager" onerror="this.src='${MAP_FALLBACK_SVG}'">` +
+          `<img src="${getMapFull(m)}" alt="${m.cn}" loading="eager" decoding="async" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${m.img}';}else{this.onerror=null;this.src='${MAP_FALLBACK_SVG}';}">` +
           `<div class="mr-scrim"></div>` +
           `<div class="mr-badge" translate="no">MAP 0${i + 1}</div>` +
           `<div class="mr-info"><div class="mr-en" translate="no">${m.en.toUpperCase()}</div><div class="mr-label">${m.cn}</div></div>` +
@@ -352,8 +353,9 @@ function getChampionCompWinners() {
 function renderAgentSpotlight(a, isLocked) {
   const box = document.getElementById('agentResults');
   if (!box || !a) return;
-  const portraitUrl = `${VALORANT_API}/agents/${a.id}/fullportrait.png`;
-  const iconUrl = `${VALORANT_API}/agents/${a.id}/displayicon.png`;
+  const portraitUrl = getAgentPortrait(a);
+  const remotePortrait = `${VALORANT_API}/agents/${a.id}/fullportrait.png`;
+  const iconUrl = getAgentIcon(a);
   const roleSvg = ROLE_SVG[a.role] || '';
   const tagHtml = a.entryTag ? `<span class="spot-entry-tag">${a.entryTag}</span>` : '';
   box.innerHTML =
@@ -363,8 +365,8 @@ function renderAgentSpotlight(a, isLocked) {
         `<span class="spot-status" translate="no">${isLocked ? '<span class="status-dot"></span>AGENT LOCKED' : 'AGENT PREVIEW'}</span>` +
         `<span class="spot-role-badge">${roleSvg}<span>${a.role}</span></span>` +
       `</div>` +
-      `<div class="spot-portrait-wrap skeleton-box">` +
-        `<img class="spot-portrait" src="${portraitUrl}" alt="${a.cn} ${a.en}" decoding="async" onload="this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')" onerror="this.onerror=null;this.src='${iconUrl}';this.classList.add('is-icon-fallback','loaded');this.parentElement.classList.remove('skeleton-box')">` +
+      `<div class="spot-portrait-wrap">` +
+        `<img class="spot-portrait" src="${portraitUrl}" alt="${a.cn} ${a.en}" decoding="async" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${remotePortrait}';}else{this.onerror=null;this.src='${iconUrl}';this.classList.add('is-icon-fallback');}">` +
       `</div>` +
       `<div class="spot-bottom">` +
         `<div class="spot-en" translate="no">${a.en.toUpperCase()}</div>` +
@@ -378,14 +380,18 @@ function renderAgents() {
   const p = getAgentPool();
   const c = document.getElementById('agentGrid');
   if (!c) return;
-  c.innerHTML = p.map(a => (
-    `<div class="agent-card" data-agent-id="${a.id}" role="button" tabindex="0" title="${a.cn} · ${a.role}" style="--role-accent:${a.rc}">` +
-      `<div class="agent-avatar-wrap skeleton-box">` +
-        `<img src="${VALORANT_API}/agents/${a.id}/displayicon.png" alt="${a.cn}" loading="lazy" decoding="async" onload="this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')" onerror="this.src='${AGENT_FALLBACK_SVG}';this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')">` +
-      `</div>` +
-      `<div class="agent-name"><span class="agent-role-dot" style="background:${a.rc}"></span><span>${a.cn}</span></div>` +
-    `</div>`
-  )).join('');
+  c.innerHTML = p.map(a => {
+    const iconUrl = getAgentIcon(a);
+    const remoteIcon = `${VALORANT_API}/agents/${a.id}/displayicon.png`;
+    return (
+      `<div class="agent-card" data-agent-id="${a.id}" role="button" tabindex="0" title="${a.cn} · ${a.role}" style="--role-accent:${a.rc}">` +
+        `<div class="agent-avatar-wrap skeleton-box">` +
+          `<img src="${iconUrl}" alt="${a.cn}" loading="eager" decoding="async" onload="this.parentElement.classList.remove('skeleton-box')" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${remoteIcon}';}else{this.onerror=null;this.src='${AGENT_FALLBACK_SVG}';this.parentElement.classList.remove('skeleton-box');}">` +
+        `</div>` +
+        `<div class="agent-name"><span class="agent-role-dot" style="background:${a.rc}"></span><span>${a.cn}</span></div>` +
+      `</div>`
+    );
+  }).join('');
 
   c.querySelectorAll('.agent-card').forEach(card => {
     const id = card.dataset.agentId;
@@ -431,7 +437,7 @@ function showAgentResults(list, isChampion) {
       list.map((a, idx) => (
         `<div class="roster-card" data-agent-id="${a.id}" style="--role-accent:${a.rc};animation-delay:${idx * 70}ms" role="button" tabindex="0">` +
           `<div class="roster-portrait-wrap skeleton-box">` +
-            `<img src="${VALORANT_API}/agents/${a.id}/fullportrait.png" alt="${a.cn}" loading="eager" onload="this.classList.add('loaded');this.parentElement.classList.remove('skeleton-box')" onerror="this.onerror=null;this.src='${VALORANT_API}/agents/${a.id}/displayicon.png';this.classList.add('is-icon-fallback','loaded');this.parentElement.classList.remove('skeleton-box')">` +
+            `<img src="${getAgentPortrait(a)}" alt="${a.cn}" loading="eager" decoding="async" onload="this.parentElement.classList.remove('skeleton-box')" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${VALORANT_API}/agents/${a.id}/fullportrait.png';}else{this.onerror=null;this.src='${getAgentIcon(a)}';this.classList.add('is-icon-fallback');this.parentElement.classList.remove('skeleton-box');}">` +
           `</div>` +
           `<div class="roster-scrim"></div>` +
           `<div class="roster-info">` +
@@ -725,6 +731,15 @@ async function init() {
     });
 
     switchModule('home');
+    // 首页稳定后闲时静默预热默认首位特工立绘，切换特工页 0 延迟
+    const warmUp = () => {
+      if (agents && agents.length) {
+        const pre = new Image();
+        pre.src = getAgentPortrait(agents[0]);
+      }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warmUp, { timeout: 1500 });
+    else setTimeout(warmUp, 800);
     if (typeof initAuth === 'function') {
       try { await initAuth(); } catch (e) { /* optional */ }
     }

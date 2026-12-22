@@ -93,7 +93,8 @@ function getRankName(rank) {
 }
 
 function getRankIcon(rank) {
-  const seasonUuid = window.VALORANT_SEASON_UUID || '564d8e28-c226-3180-6285-e48a390db8b1';
+  if (rank >= 1 && rank <= 9) return 'assets/ranks/' + rank + '.webp';
+  const seasonUuid = window.VALORANT_SEASON_UUID || '03621f52-342b-cf4e-4f86-9350a49c6d04';
   const t = rank * 3;
   return VALORANT_API + '/competitivetiers/' + seasonUuid + '/' + t + '/smallicon.png';
 }
