@@ -11,6 +11,8 @@ let drawerTimer = null;
 
 // 统一 SVG 职业图标表（零 Emoji）
 const ROLE_SVG = {
+  '一突': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"><path d="M3 13L13 3M7 3h6v6"/></svg>',
+  '二突': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M13 3L5.5 10.5M3 13l2.5-2.5M4.5 8.5l3 3M9.5 3H13v3.5"/></svg>',
   '决斗者': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M13 3L5.5 10.5M3 13l2.5-2.5M4.5 8.5l3 3M9.5 3H13v3.5"/></svg>',
   '先锋': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><circle cx="8" cy="8" r="5.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/></svg>',
   '控场者': '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6.2" cy="9.2" r="3.6"/><circle cx="10.2" cy="6.6" r="3.2"/></svg>',
@@ -319,35 +321,52 @@ function initAgentUI() {
   const cb = document.getElementById('btnChampionComp');
   if (cb) cb.addEventListener('click', function() {
     if (this.disabled) return;
-    agentMode = agentMode === 'champion' ? 'count' : 'champion';
-    const btns = document.querySelectorAll('.ac-btn');
-    if (agentMode === 'champion') {
-      btns.forEach(x => x.classList.remove('active'));
-    } else {
-      btns.forEach(x => x.classList.toggle('active', +x.dataset.count === agentCount));
+    // 任意筛选下均可一键开启 5 人标准位置组合，自动切回全部特工池并立即抽取
+    if (agentRole !== 'all') {
+      agentRole = 'all';
+      document.querySelectorAll('.af-btn').forEach(x => x.classList.toggle('active', x.dataset.role === 'all'));
+      renderAgents();
     }
+    agentMode = 'champion';
+    document.querySelectorAll('.ac-btn').forEach(b => b.classList.remove('active'));
     syncChampionButton();
+    randomAgent();
   });
 }
 
-function getAgentPool() { return agentRole === 'all' ? [...agents] : agents.filter(a => a.role === agentRole); }
-function resetAgentMode() { agentMode = 'count'; syncChampionButton(); }
+function getAgentPool() {
+  if (agentRole === 'all') return [...agents];
+  if (agentRole === '一突' || agentRole === '二突') {
+    return agents.filter(a => a.role === '决斗者' && a.entryTag === agentRole);
+  }
+  return agents.filter(a => a.role === agentRole);
+}
+function resetAgentMode() {
+  agentMode = 'count';
+  document.querySelectorAll('.ac-btn').forEach(b => b.classList.toggle('active', +b.dataset.count === agentCount));
+  syncChampionButton();
+}
 
 function syncChampionButton() {
   const c = document.getElementById('btnChampionComp');
   if (!c) return;
-  c.style.display = agentRole === 'all' ? '' : 'none';
+  c.style.display = '';
   c.classList.toggle('active', agentMode === 'champion');
 }
 
 function getChampionCompWinners() {
+  // 严格 5 人标准位置组合：1 一突 + 1 二突 + 1 先锋 + 1 控场者 + 1 哨卫
   return [
-    ...shuffleArray(agents.filter(a => a.role === '哨卫')).slice(0, 1),
-    ...shuffleArray(agents.filter(a => a.role === '控场者')).slice(0, 1),
-    ...shuffleArray(agents.filter(a => a.role === '先锋')).slice(0, 1),
     ...shuffleArray(agents.filter(a => a.role === '决斗者' && a.entryTag === '一突')).slice(0, 1),
-    ...shuffleArray(agents.filter(a => a.role === '决斗者' && a.entryTag === '二突')).slice(0, 1)
+    ...shuffleArray(agents.filter(a => a.role === '决斗者' && a.entryTag === '二突')).slice(0, 1),
+    ...shuffleArray(agents.filter(a => a.role === '先锋')).slice(0, 1),
+    ...shuffleArray(agents.filter(a => a.role === '控场者')).slice(0, 1),
+    ...shuffleArray(agents.filter(a => a.role === '哨卫')).slice(0, 1)
   ];
+}
+
+function getAgentPositionLabel(a) {
+  return a.entryTag ? a.entryTag : a.role;
 }
 
 function renderAgentSpotlight(a, isLocked) {
@@ -356,14 +375,16 @@ function renderAgentSpotlight(a, isLocked) {
   const portraitUrl = getAgentPortrait(a);
   const remotePortrait = `${VALORANT_API}/agents/${a.id}/fullportrait.png`;
   const iconUrl = getAgentIcon(a);
-  const roleSvg = ROLE_SVG[a.role] || '';
-  const tagHtml = a.entryTag ? `<span class="spot-entry-tag">${a.entryTag}</span>` : '';
+  const posKey = a.entryTag || a.role;
+  const roleSvg = ROLE_SVG[posKey] || ROLE_SVG[a.role] || '';
+  const roleDisplay = a.entryTag ? `${a.role} · ${a.entryTag}` : a.role;
+  const tagHtml = a.entryTag ? `<span class="spot-entry-tag${a.entryTag === '二突' ? ' is-entry-2' : ''}">${a.entryTag}</span>` : '';
   box.innerHTML =
     `<div class="agent-spotlight-card${isLocked ? ' is-locked' : ''}" style="--role-accent:${a.rc}">` +
       `<div class="spot-bg-en" aria-hidden="true" translate="no">${a.en.toUpperCase()}</div>` +
       `<div class="spot-top">` +
         `<span class="spot-status" translate="no">${isLocked ? '<span class="status-dot"></span>AGENT LOCKED' : 'AGENT PREVIEW'}</span>` +
-        `<span class="spot-role-badge">${roleSvg}<span>${a.role}</span></span>` +
+        `<span class="spot-role-badge">${roleSvg}<span>${roleDisplay}</span></span>` +
       `</div>` +
       `<div class="spot-portrait-wrap">` +
         `<img class="spot-portrait" src="${portraitUrl}" alt="${a.cn} ${a.en}" decoding="async" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${remotePortrait}';}else{this.onerror=null;this.src='${iconUrl}';this.classList.add('is-icon-fallback');}">` +
@@ -383,9 +404,14 @@ function renderAgents() {
   c.innerHTML = p.map(a => {
     const iconUrl = getAgentIcon(a);
     const remoteIcon = `${VALORANT_API}/agents/${a.id}/displayicon.png`;
+    const entryBadge = a.entryTag
+      ? `<span class="agent-entry-badge ${a.entryTag === '一突' ? 'badge-entry-1' : 'badge-entry-2'}">${a.entryTag}</span>`
+      : '';
+    const titleRole = a.entryTag ? `${a.role} · ${a.entryTag}` : a.role;
     return (
-      `<div class="agent-card" data-agent-id="${a.id}" role="button" tabindex="0" title="${a.cn} · ${a.role}" style="--role-accent:${a.rc}">` +
+      `<div class="agent-card" data-agent-id="${a.id}" role="button" tabindex="0" title="${a.cn} · ${titleRole}" style="--role-accent:${a.rc}">` +
         `<div class="agent-avatar-wrap skeleton-box">` +
+          entryBadge +
           `<img src="${iconUrl}" alt="${a.cn}" loading="eager" decoding="async" onload="this.parentElement.classList.remove('skeleton-box')" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${remoteIcon}';}else{this.onerror=null;this.src='${AGENT_FALLBACK_SVG}';this.parentElement.classList.remove('skeleton-box');}">` +
         `</div>` +
         `<div class="agent-name"><span class="agent-role-dot" style="background:${a.rc}"></span><span>${a.cn}</span></div>` +
@@ -430,23 +456,31 @@ function showAgentResults(list, isChampion) {
   rosterEl.style.display = '';
   rosterEl.innerHTML =
     `<div class="roster-head">` +
-      `<div class="mr-head-left"><span class="status-dot"></span><span class="mr-kicker" translate="no">${isChampion ? 'CHAMPION COMP // 5-AGENT LINEUP' : 'SQUAD LOCKED // ' + list.length + ' AGENTS'}</span></div>` +
+      `<div class="mr-head-left"><span class="status-dot"></span><span class="mr-kicker">${isChampion ? '5人标准位置组合 // 一突 · 二突 · 先锋 · 控场者 · 哨卫' : 'SQUAD LOCKED // ' + list.length + ' AGENTS'}</span></div>` +
       `<div class="roster-head-right"><span class="roster-tip">点击任意特工可在右侧查看完整立绘</span><button type="button" class="btn-tac-sm" onclick="randomAgent()">重新抽取</button></div>` +
     `</div>` +
     `<div class="roster-grid roster-cols-${list.length}">` +
-      list.map((a, idx) => (
-        `<div class="roster-card" data-agent-id="${a.id}" style="--role-accent:${a.rc};animation-delay:${idx * 70}ms" role="button" tabindex="0">` +
-          `<div class="roster-portrait-wrap skeleton-box">` +
-            `<img src="${getAgentPortrait(a)}" alt="${a.cn}" loading="eager" decoding="async" onload="this.parentElement.classList.remove('skeleton-box')" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${VALORANT_API}/agents/${a.id}/fullportrait.png';}else{this.onerror=null;this.src='${getAgentIcon(a)}';this.classList.add('is-icon-fallback');this.parentElement.classList.remove('skeleton-box');}">` +
-          `</div>` +
-          `<div class="roster-scrim"></div>` +
-          `<div class="roster-info">` +
-            `<div class="roster-role">${ROLE_SVG[a.role] || ''}<span>${a.role}${a.entryTag ? ' · ' + a.entryTag : ''}</span></div>` +
-            `<div class="roster-cn">${a.cn}</div>` +
-            `<div class="roster-en" translate="no">${a.en.toUpperCase()}</div>` +
-          `</div>` +
-        `</div>`
-      )).join('') +
+      list.map((a, idx) => {
+        const posLabel = getAgentPositionLabel(a);
+        const posSvg = ROLE_SVG[posLabel] || ROLE_SVG[a.role] || '';
+        const slotTag = isChampion
+          ? `<div class="roster-slot-tag"><span class="roster-slot-idx">0${idx + 1}</span><span>${posLabel}</span></div>`
+          : '';
+        return (
+          `<div class="roster-card" data-agent-id="${a.id}" style="--role-accent:${a.rc};animation-delay:${idx * 70}ms" role="button" tabindex="0">` +
+            slotTag +
+            `<div class="roster-portrait-wrap skeleton-box">` +
+              `<img src="${getAgentPortrait(a)}" alt="${a.cn}" loading="eager" decoding="async" onload="this.parentElement.classList.remove('skeleton-box')" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${VALORANT_API}/agents/${a.id}/fullportrait.png';}else{this.onerror=null;this.src='${getAgentIcon(a)}';this.classList.add('is-icon-fallback');this.parentElement.classList.remove('skeleton-box');}">` +
+            `</div>` +
+            `<div class="roster-scrim"></div>` +
+            `<div class="roster-info">` +
+              `<div class="roster-role">${posSvg}<span>${a.entryTag ? a.role + ' · ' + a.entryTag : a.role}</span></div>` +
+              `<div class="roster-cn">${a.cn}</div>` +
+              `<div class="roster-en" translate="no">${a.en.toUpperCase()}</div>` +
+            `</div>` +
+          `</div>`
+        );
+      }).join('') +
     `</div>`;
   rosterEl.querySelectorAll('.roster-card').forEach(el => {
     el.addEventListener('click', () => {

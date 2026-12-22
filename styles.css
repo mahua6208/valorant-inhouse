@@ -45,6 +45,7 @@
   --spy-border: rgba(255, 70, 85, 0.34);
 
   --role-duelist: #FF4655;
+  --role-duelist-2: #FF7B3B;
   --role-initiator: #38A8FF;
   --role-controller: #00E5C0;
   --role-sentinel: #E8A640;
@@ -110,6 +111,7 @@
   --spy-border: rgba(184, 31, 45, 0.34);
 
   --role-duelist: #D62F3E;
+  --role-duelist-2: #D95B16;
   --role-initiator: #1D6FD8;
   --role-controller: #0F8A64;
   --role-sentinel: #B4690E;
@@ -1417,6 +1419,25 @@ body.drawer-open .mobile-drawer {
   transition: transform var(--t-fast), border-color var(--t-fast);
 }
 .roster-card:hover { transform: translateY(-4px); border-color: var(--accent); }
+.roster-slot-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  background: rgba(8, 15, 22, 0.88);
+  border: 1px solid var(--role-accent, var(--accent));
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ECE8E1;
+}
+.roster-slot-idx {
+  font-family: var(--font-tech);
+  color: var(--role-accent, var(--accent));
+}
 .roster-portrait-wrap {
   position: absolute;
   inset: 0;
@@ -1492,10 +1513,16 @@ body.drawer-open .mobile-drawer {
 .af-btn svg { width: 14px; height: 14px; }
 .af-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
 .af-btn.active { background: var(--accent-btn); border-color: var(--accent-btn); color: #FFFFFF; }
-.af-btn[data-role="决斗者"].active { background: var(--role-duelist); border-color: var(--role-duelist); }
+.af-btn[data-role="一突"].active,
+.af-btn[data-role="决斗者"].active { background: var(--role-duelist); border-color: var(--role-duelist); color: #FFFFFF; }
+.af-btn[data-role="二突"].active { background: var(--role-duelist-2); border-color: var(--role-duelist-2); color: #160B04; }
+.theme-light .af-btn[data-role="二突"].active { color: #FFFFFF; }
 .af-btn[data-role="先锋"].active { background: var(--role-initiator); border-color: var(--role-initiator); color: #08121A; }
+.theme-light .af-btn[data-role="先锋"].active { color: #FFFFFF; }
 .af-btn[data-role="控场者"].active { background: var(--role-controller); border-color: var(--role-controller); color: #061A16; }
+.theme-light .af-btn[data-role="控场者"].active { color: #FFFFFF; }
 .af-btn[data-role="哨卫"].active { background: var(--role-sentinel); border-color: var(--role-sentinel); color: #191104; }
+.theme-light .af-btn[data-role="哨卫"].active { color: #FFFFFF; }
 
 .agent-grid {
   display: grid;
@@ -1513,10 +1540,31 @@ body.drawer-open .mobile-drawer {
   transition: transform var(--t-fast), border-color var(--t-fast), background var(--t-fast);
 }
 .agent-avatar-wrap {
+  position: relative;
   aspect-ratio: 1 / 1;
   width: 100%;
   background: var(--bg-deep);
   overflow: hidden;
+}
+.agent-entry-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0.4px;
+  pointer-events: none;
+}
+.badge-entry-1 {
+  background: rgba(214, 47, 62, 0.92);
+  color: #FFFFFF;
+}
+.badge-entry-2 {
+  background: rgba(217, 91, 22, 0.94);
+  color: #FFFFFF;
 }
 .agent-avatar-wrap img {
   width: 100%;
@@ -1706,6 +1754,11 @@ body.drawer-open .mobile-drawer {
   font-size: 12px;
   font-weight: 700;
 }
+.spot-entry-tag.is-entry-2 {
+  background: rgba(255, 123, 59, 0.14);
+  border-color: rgba(255, 123, 59, 0.48);
+  color: var(--role-duelist-2);
+}
 
 .agent-control-panel {
   background: var(--bg-panel);
@@ -1723,30 +1776,48 @@ body.drawer-open .mobile-drawer {
   flex-wrap: wrap;
 }
 .ac-mode-btn {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 3px;
+  min-height: 54px;
+  padding: 8px 12px;
   width: 100%;
   background: var(--bg-panel-2);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-xs);
   color: var(--text-primary);
   font-family: var(--font-zh);
-  font-size: 13.5px;
-  font-weight: 700;
   cursor: pointer;
   transition: border-color var(--t-fast), background var(--t-fast), color var(--t-fast);
 }
-.ac-mode-btn svg { width: 16px; height: 16px; }
-.ac-mode-btn:hover:not(:disabled) { border-color: var(--amber); color: var(--amber); }
+.ac-mode-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.ac-mode-main svg { width: 15px; height: 15px; flex-shrink: 0; }
+.ac-mode-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.3px;
+}
+.ac-mode-btn:hover:not(:disabled) { border-color: var(--amber); }
+.ac-mode-btn:hover:not(:disabled) .ac-mode-main { color: var(--amber); }
 .ac-mode-btn.active,
 .ac-mode-btn.active:hover:not(:disabled) {
   background: var(--amber);
   border-color: var(--amber);
   color: #0F1923;
 }
+.ac-mode-btn.active .ac-mode-main,
+.ac-mode-btn.active:hover:not(:disabled) .ac-mode-main { color: #0F1923; }
+.ac-mode-btn.active .ac-mode-sub,
+.ac-mode-btn.active:hover:not(:disabled) .ac-mode-sub { color: rgba(15, 25, 35, 0.82); }
 .ac-mode-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .agent-lock-btn { width: 100%; min-height: 50px; }
 

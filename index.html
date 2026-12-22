@@ -40,7 +40,7 @@
   html.theme-light { background: #ECE8E1; color: #0F1923; }
   body { min-height: 100vh; overflow-x: hidden; font-family: 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 </style>
-<link rel="stylesheet" href="styles.css?v=42">
+<link rel="stylesheet" href="styles.css?v=43">
 </head>
 <body>
 <a href="#mainArea" class="skip-link">跳转到主内容</a>
@@ -393,26 +393,30 @@
   <section class="content-layer page-section" id="module-agent" style="display:none;" aria-label="随机特工">
     <div class="page-head">
       <div class="page-head-main">
-        <div class="page-kicker">AGENT SELECT // ROSTER 30</div>
+        <div class="page-kicker" translate="no">AGENT SELECT // ROSTER 30</div>
         <h2 class="page-title">随机特工</h2>
-        <p class="page-sub">按职业筛选特工池，支持抽取 1–5 名特工或一键生成五人冠军阵容。</p>
+        <p class="page-sub">决斗者细分为一突 / 二突，支持按位置筛选单抽或一键抽取 5 人标准位置组合。</p>
       </div>
     </div>
 
-    <!-- 多人抽取 / 冠军阵容全宽横向战阵结果区 -->
+    <!-- 多人抽取 / 5人标准位置组合全宽横向战阵结果区 -->
     <div class="agent-roster-stage" id="agentRosterStage" style="display:none;" aria-live="polite"></div>
 
     <div class="agent-workspace">
-      <!-- 左侧 65%：职业筛选 + 放大头像矩阵 -->
+      <!-- 左侧 65%：位置筛选 + 放大头像矩阵 -->
       <div class="agent-left-col">
-        <div class="agent-filters" id="agentFilters" role="tablist" aria-label="特工职业筛选">
+        <div class="agent-filters" id="agentFilters" role="tablist" aria-label="特工位置筛选">
           <button type="button" class="af-btn active" data-role="all">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>
             <span>全部特工</span>
           </button>
-          <button type="button" class="af-btn" data-role="决斗者">
+          <button type="button" class="af-btn" data-role="一突">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true"><path d="M3 13L13 3M7 3h6v6"/></svg>
+            <span>一突</span>
+          </button>
+          <button type="button" class="af-btn" data-role="二突">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><path d="M13 3L5.5 10.5M3 13l2.5-2.5M4.5 8.5l3 3M9.5 3H13v3.5"/></svg>
-            <span>决斗者</span>
+            <span>二突</span>
           </button>
           <button type="button" class="af-btn" data-role="先锋">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/></svg>
@@ -439,7 +443,7 @@
 
         <div class="agent-control-panel">
           <div class="agent-count">
-            <span class="dock-label">抽取数量</span>
+            <span class="dock-label">自由抽取人数</span>
             <div class="seg-control" role="group" aria-label="选择抽取特工数量">
               <button type="button" class="ac-btn seg-btn active" data-count="1">1</button>
               <button type="button" class="ac-btn seg-btn" data-count="2">2</button>
@@ -450,10 +454,13 @@
           </div>
 
           <button type="button" class="ac-mode-btn" id="btnChampionComp">
-            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true">
-              <path d="M3 13.5h12M4 11l1.5-6.5L9 7.5l3.5-3L14 11H4z"/>
-            </svg>
-            <span>冠军阵容（5人标准位）</span>
+            <span class="ac-mode-main">
+              <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true">
+                <path d="M3 13.5h12M4 11l1.5-6.5L9 7.5l3.5-3L14 11H4z"/>
+              </svg>
+              <span>一键抽取 5 人标准位置组合</span>
+            </span>
+            <span class="ac-mode-sub">一突 + 二突 + 先锋 + 控场者 + 哨卫</span>
           </button>
 
           <button type="button" class="btn-spin btn-tac btn-tac-primary agent-lock-btn" id="btnAgent" onclick="randomAgent()">
@@ -893,10 +900,10 @@
   </div>
 </div>
 
-<script src="app-data.js?v=15"></script>
+<script src="app-data.js?v=16"></script>
 <script type="module" src="auth.js?v=41"></script>
 <script type="module" src="teamsplit.js?v=42"></script>
 <script type="module" src="spy-mode.js?v=41"></script>
-<script defer src="app.js?v=42"></script>
+<script defer src="app.js?v=43"></script>
 </body>
 </html>
