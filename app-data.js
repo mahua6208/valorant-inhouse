@@ -96,7 +96,7 @@ function getSupabase() {
   if (window.__sbPromise) return window.__sbPromise;
   window.__sbPromise = (async () => {
     const { createClient } = (await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/+esm'));
-    return createClient('https://scoatqhpwkfhhinjviqr.supabase.co', 'sb_publishable_HRVWyVg47KyE2WJV7zLkSQ_Ap-y7AK-');
+    return createClient('https://bxocayczhgxqnxexydlx.supabase.co', 'sb_publishable_FJ89iPnzzyIYblprD_DJpw_2MtEtWcx');
   })();
   return window.__sbPromise;
 }
