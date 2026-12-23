@@ -1,11 +1,11 @@
 # VALORANT 战术工具集 · 项目上下文
 
-> **版本**: V4.7.0
+> **版本**: V5.0.0（升级自 V4.7.0，可随时通过 `pre-v5-v470` 标签 / `backup/pre-v5-v470` 分支回退）
 > **作者**: zer0
-> **面向用户**: 云南瓦搭群
-> **仓库**: https://github.com/yijiuzero/valorant-civil-war
-> **最后更新**: 2026-10-14
-> **说明**：本文件现已随代码推送到 GitHub（2026-07-23 起，用户要求纳入版本管理）
+> **面向用户**: 云南瓦搭群 / 朋友自定义 5v5 内战
+> **仓库**: https://github.com/mahua6208/valorant-inhouse
+> **最后更新**: 2026-12-23
+> **说明**：V5.0.0 全面聚焦朋友自定义 5v5 统一在线房间（标准内战 + 内鬼内战），下线随机地图、随机特工、独立内战挑战模块。服务端 V5 迁移脚本位于 `supabase/migrations/20261223_v5_unified_inhouse.sql`，未经确认未执行于生产库。
 
 ---
 
@@ -259,6 +259,7 @@ start index.html
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
+| V5.0.0 | 2026-12-23 | 完整产品升级与前端重构：全面聚焦朋友自定义 5v5 统一房间系统。移除随机地图、随机特工与独立内战挑战，全站精简为大厅 / 当前房间 / 最近战绩 + 账户、主题、反馈。接入真实 WebP/SVG 战术视觉素材，实现 10 人 126 种无序分法精确枚举与同队/分开约束无解诊断、手动互换与撤销、锁定二次确认与版本号失效、A/B 阵营与攻防分离、90 秒房主离线自动原子转让、浏览器后退保护、邀请链接登录后回原房与旧局兼容。彻底重塑内鬼模式：下线“输比赛算内鬼赢”与旧 12 条破坏性任务，切换 `rules.json` 24 条全新秘密任务，新增物理隔离私密表（`inhouse_match_secrets` / `inhouse_submissions` / `inhouse_votes` / `inhouse_evidence_reviews`，永不进 Realtime，房主无查牌权）、密封卡按住/8秒限时防窥交互、60s 匿名投票与 30s 平票加投、顺序揭晓与 4 名调查员 30s 证据审核、比分与推理独立结算及原房再来一局；标准局保留默认关闭的可选单回合公开规则。新增 `inhouse-rules.js`、`inhouse-engine.js`、`inhouse-backend.js`、`inhouse-sandbox.js`、`supabase/migrations/20261223_v5_unified_inhouse.sql`（含回滚）与 `tests/run-v5-tests.mjs`、`tests/verify-v5-sql.sql`。 |
 | V4.7.0 | 2026-12-23 | 需求（+0.1.0）：内战分队与内鬼模式全量接入「随机地图（含 Ban 图）」、「个人按类别/整队 5 人标准位置组合随机特工（1一突+1二突+1先锋+1控场者+1哨卫，同队去重，全员实时同步）」与「一键添加模拟假人（永久保留，支持补满 10 人/+1/一键清除）」，内鬼大厅同步支持一键随机/段位平衡分队。新增共享模块 `room-tactics.js` 与迁移脚本 `migrate-tactics-bots.sql`（含 `teamsplit_add_bots`/`teamsplit_clear_bots`/`lobby_add_bots`/`lobby_clear_bots`/`lobby_auto_assign_teams`/`room_update_tactics` 原子 RPC，并增强 `lobby_remove_player` 转移房主时跳过假人）。缓存参数 styles43→44、app-data16→17、room-tactics1、teamsplit42→43、spy-mode41→42、app43→44 |
 | V4.2.19 | 2026-07-24 | 并发安全修复（+0.0.1）：内鬼 Lobby read-modify-write 竞态修复。新增 6 个 Postgres 原子函数（lobby_add_player/remove/set_team/start_spy/reveal/reset），前端改用 RPC + FOR UPDATE 行级锁，消除并发数据丢失。lobby_remove_player 内置房主转移逻辑。players 表加 (room_code, user_id) 唯一约束。需到 Supabase 重新执行 init-spy-db.sql |
 | V4.2.18 | 2026-07-23 | Bug修复（+0.0.1）：内鬼模式分队/开始/揭晓/重开全部失效的**真凶定位与修复**。根因在 init-spy-db.sql 的 rooms 表触发器 `trg_spy_room_update`（`check_spy_room_update` 函数）：第69行 `uid text := auth.uid()`，随后 `OLD.host_user_id = uid` 拿 UUID 列 `host_user_id` 与 text 变量做 `=` 比较，Postgres 抛 `operator does not exist: uuid = text`。该触发器是 BEFORE UPDATE 且仅 UPDATE 触发→建房间(INSERT)正常、但任何 UPDATE（分队 updatePlayerTeam、开始 startLobbySpy、桥接分配 assignSpies、揭晓、重开）全被杀→行未变→无 Realtime 事件→UI 假死（这也解释了 V4.2.17 只补 window 暴露无效）。修复：① 触发器第69行改为 `OLD.host_user_id::text = uid`（UUID 列转 text 比较）；② 前端 spy-mode.js 给 updatePlayerTeam/startLobbySpy/lobbyRevealSpies/resetLobbySpy 加乐观重渲染（update 成功后本地 renderSpyLobby，不再唯 Realtime 回推），updatePlayerTeam 补 try/catch 提示。需到 Supabase 重新执行 init-spy-db.sql 让触发器生效。缓存参数 spy-mode17→18 |

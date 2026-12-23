@@ -253,9 +253,30 @@ function syncCurrentUser() {
   window._currentUser = currentUser;
   window._currentUserDisplayName = userDisplayName(currentUser);
   window._currentUserRank = userRank(currentUser);
-  // 登录后隐藏侧边栏锁图标
+  // 登录后隐藏顶栏锁图标
   document.querySelectorAll('.nav-lock').forEach(function(el) { el.style.display = currentUser ? 'none' : ''; });
+  try {
+    window.dispatchEvent(new CustomEvent('inhouse:auth-changed', {
+      detail: { user: currentUser, displayName: window._currentUserDisplayName, rank: window._currentUserRank }
+    }));
+  } catch (e) {}
 }
+
+// 仅限本地隔离测试沙盒的测试身份注入（绝不触碰生产 Supabase Auth）
+window.__setSandboxTestUser = function(testUser) {
+  var h = location.hostname;
+  if (h !== 'localhost' && h !== '127.0.0.1' && h !== '[::1]') return;
+  if (!testUser) {
+    currentUser = null;
+  } else {
+    currentUser = {
+      id: testUser.id,
+      email: 'sandbox@local.test',
+      user_metadata: { display_name: testUser.display_name, rank: testUser.rank || 0 }
+    };
+  }
+  updateSidebar();
+};
 
 // ========== 统一身份清理（架构项）==========
 // 问题背景：本项目历史上各模块各自缓存登录身份（teamsplit 的 currentUserId、
@@ -266,6 +287,9 @@ function syncCurrentUser() {
 
 // 广播登出/身份失效给所有业务模块
 function broadcastIdentityReset() {
+  if (typeof window.resetInhouseSession === 'function') {
+    try { window.resetInhouseSession(); } catch (e) {}
+  }
   if (typeof window.cleanupTeamSplitChannel === 'function') {
     try { window.cleanupTeamSplitChannel(); } catch (e) {}
   }
@@ -450,6 +474,9 @@ async function saveRankEdit() {
     window._currentUserRank = rank;
     syncCurrentUser();
     updateSidebar();
+    if (typeof window.onInhouseRankUpdated === 'function') {
+      try { window.onInhouseRankUpdated(rank); } catch (e) {}
+    }
     closeRankEdit();
     window.showToast && window.showToast('段位已更新', 2000);
   } catch (e) {
