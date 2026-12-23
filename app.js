@@ -647,6 +647,20 @@ function closeRuleLibraryModal() {
   document.body.classList.remove('modal-open');
 }
 
+// ---------- 赞赏弹窗 ----------
+function openDonateModal() {
+  const ov = document.getElementById('donateOverlay');
+  if (!ov) return;
+  ov.style.display = 'flex';
+  document.body.classList.add('modal-open');
+}
+
+function closeDonateModal() {
+  const ov = document.getElementById('donateOverlay');
+  if (ov) ov.style.display = 'none';
+  document.body.classList.remove('modal-open');
+}
+
 function switchRuleLibraryTab(tab) {
   ruleLibActiveTab = (tab === 'spy' || tab === 'penalty') ? tab : 'challenge';
   const tabC = document.getElementById('tabRuleChallenge');
@@ -921,6 +935,10 @@ async function init() {
         if (bev && bev.style.display !== 'none' && typeof window.closeBotEditModal === 'function') {
           window.closeBotEditModal();
         }
+        const dov = document.getElementById('donateOverlay');
+        if (dov && dov.style.display !== 'none') {
+          closeDonateModal();
+        }
         hideToast();
       }
     });
@@ -948,4 +966,6 @@ window.closeNavDrawer = closeNavDrawer;
 window.openRuleLibraryModal = openRuleLibraryModal;
 window.closeRuleLibraryModal = closeRuleLibraryModal;
 window.switchRuleLibraryTab = switchRuleLibraryTab;
+window.openDonateModal = openDonateModal;
+window.closeDonateModal = closeDonateModal;
 init();

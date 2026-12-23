@@ -310,6 +310,31 @@ body {
   flex-shrink: 0;
 }
 
+.donate-top-btn {
+  height: 38px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-xs);
+  color: var(--accent-text);
+  font-family: var(--font-zh);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast);
+}
+.donate-top-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+.donate-top-btn:hover {
+  background: var(--accent-btn);
+  border-color: var(--accent-btn);
+  color: #FFFFFF;
+}
+.donate-top-btn:active { transform: translateY(1px); }
+
 .icon-btn {
   width: 38px;
   height: 38px;
@@ -3314,6 +3339,73 @@ body.drawer-open .mobile-drawer {
 .footer-ver { color: var(--text-secondary); }
 .sidebar-feedback-link { color: var(--accent-text); text-decoration: none; font-weight: 600; }
 .sidebar-feedback-link:hover { text-decoration: underline; }
+.footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.footer-donate-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: var(--font-zh);
+  font-size: inherit;
+  font-weight: 700;
+  color: var(--amber);
+  cursor: pointer;
+}
+.footer-donate-btn:hover { text-decoration: underline; }
+.drawer-footer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+.drawer-donate-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: var(--font-zh);
+  font-size: inherit;
+  cursor: pointer;
+  color: var(--amber) !important;
+}
+
+/* 赞赏收款码弹窗 */
+.donate-card {
+  width: 390px;
+  padding: 28px 26px 24px;
+}
+.donate-kicker {
+  font-family: var(--font-tech);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--accent-text);
+  margin-bottom: 4px;
+}
+.donate-card .auth-subtitle {
+  margin-bottom: 18px;
+}
+.donate-qr-frame {
+  width: 268px;
+  max-width: 100%;
+  margin: 0 auto 14px;
+  padding: 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+}
+.donate-qr-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.donate-tip {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
 
 /* Toast */
 #globalToast {
@@ -4298,6 +4390,7 @@ body.modal-open { overflow: hidden; }
 /* 触控设备与平板/手机全按钮热区 >= 44px */
 @media (max-width: 768px) {
   .icon-btn { width: 44px; height: 44px; }
+  .donate-top-btn { height: 44px; }
   .auth-btn-top { min-height: 44px; }
   .btn-tac-sm { min-height: 44px; }
   .seg-btn { min-width: 44px; height: 44px; }
@@ -4308,6 +4401,8 @@ body.modal-open { overflow: hidden; }
 @media (max-width: 640px) {
   :root { --nav-h: 60px; }
   .topbar-inner { padding: 0 14px; gap: 10px; }
+  .donate-top-btn { width: 44px; padding: 0; }
+  .donate-top-label { display: none; }
   .brand-title { font-size: 20px; }
   .brand-sub { display: none; }
   .auth-topbar-group { padding-left: 6px; gap: 6px; }

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://media.valorant-api.com">
 
-<title>无畏契约 · 战术工具集 · V4.8.2</title>
+<title>无畏契约 · 战术工具集 · V4.8.3</title>
 
 <!-- 首屏同步主题：默认深色电竞风，遵循用户手动切换记录 -->
 <script>
@@ -40,7 +40,7 @@
   html.theme-light { background: #ECE8E1; color: #0F1923; }
   body { min-height: 100vh; overflow-x: hidden; font-family: 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 </style>
-<link rel="stylesheet" href="styles.css?v=49">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
 <a href="#mainArea" class="skip-link">跳转到主内容</a>
@@ -98,6 +98,12 @@
     </nav>
 
     <div class="topbar-actions">
+      <button id="donateTopBtn" class="donate-top-btn" type="button" onclick="openDonateModal()" aria-haspopup="dialog" aria-label="赞赏支持" title="请作者喝杯冰美式">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true">
+          <path d="M10 16.8l-5.6-5.3a3.6 3.6 0 0 1 0-5.2 3.7 3.7 0 0 1 5.2 0L10 6.7l.4-.4a3.7 3.7 0 0 1 5.2 0 3.6 3.6 0 0 1 0 5.2L10 16.8z"/>
+        </svg>
+        <span class="donate-top-label">赞赏</span>
+      </button>
       <button id="themeToggle" class="icon-btn" type="button" aria-label="切换主题" title="切换浅色 / 深色主题">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="miter">
           <circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/>
@@ -181,8 +187,11 @@
     </li>
   </ul>
   <div class="drawer-footer">
-    <span class="drawer-ver">BUILD V4.8.2</span>
-    <a class="drawer-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
+    <span class="drawer-ver">BUILD V4.8.3</span>
+    <div class="drawer-footer-links">
+      <button type="button" class="drawer-link drawer-donate-btn" onclick="closeNavDrawer();openDonateModal()">赞赏支持</button>
+      <a class="drawer-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
+    </div>
   </div>
 </aside>
 
@@ -893,9 +902,11 @@
     <div class="footer-left">
       <span class="footer-brand">VALORANT INHOUSE TACTICAL TOOLKIT</span>
       <span class="footer-sep">/</span>
-      <span class="footer-ver">V4.8.2</span>
+      <span class="footer-ver">V4.8.3</span>
     </div>
     <div class="footer-right">
+      <button type="button" class="footer-donate-btn" onclick="openDonateModal()">赞赏支持</button>
+      <span class="footer-sep">/</span>
       <a class="sidebar-feedback-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
     </div>
   </div>
@@ -1029,11 +1040,27 @@
   </div>
 </div>
 
+<!-- ===== 赞赏支持弹窗 ===== -->
+<div class="auth-overlay" id="donateOverlay" role="dialog" aria-modal="true" aria-labelledby="donateTitle" style="display:none;" onclick="if(event.target===this)closeDonateModal()">
+  <div class="auth-card donate-card">
+    <button type="button" class="auth-close" onclick="closeDonateModal()" aria-label="关闭赞赏弹窗">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 4l10 10M14 4L4 14"/></svg>
+    </button>
+    <div class="donate-kicker" translate="no">SUPPORT // BUY ME A COFFEE</div>
+    <div class="auth-title" id="donateTitle">请作者喝杯冰美式</div>
+    <div class="auth-subtitle">工具免费维护更新，觉得好用欢迎微信扫码赞赏支持</div>
+    <div class="donate-qr-frame">
+      <img class="donate-qr-img" src="assets/donate-wechat.jpg?v=1" alt="微信支付赞赏收款码" loading="lazy" decoding="async">
+    </div>
+    <div class="donate-tip">打开微信「扫一扫」即可赞赏 · 手机端可长按二维码识别</div>
+  </div>
+</div>
+
 <script src="app-data.js?v=21"></script>
 <script src="room-tactics.js?v=2"></script>
 <script type="module" src="auth.js?v=41"></script>
 <script type="module" src="teamsplit.js?v=45"></script>
 <script type="module" src="spy-mode.js?v=47"></script>
-<script defer src="app.js?v=49"></script>
+<script defer src="app.js?v=50"></script>
 </body>
 </html>
