@@ -46,6 +46,14 @@ function formatSpyTaskFull(task) {
   return '#' + task.numStr + ' ' + task.desc;
 }
 
+function renderRankIcon(rk) {
+  var r = parseInt(rk, 10) || 0;
+  if (r < 1 || r > 9) return '';
+  var label = window.getRankName ? window.getRankName(r) : ('R' + r);
+  var src = window.getRankIcon ? window.getRankIcon(r) : ('assets/ranks/' + r + '.webp');
+  return '<img class="spy-rank-icon" src="' + esc(src) + '" alt="' + esc(label) + '" title="' + esc(label) + '" loading="lazy" decoding="async">';
+}
+
 // ========== Teamsplit 桥接 ==========
 let spyRoomCode = null, spyUserId = null, spyPlayerId = null, spyHostUserId = null;
 let spyTeamA = [], spyTeamB = [], spyState = null, spyChannel = null;
@@ -177,7 +185,7 @@ function renderBridgeTactics() {
   var listB = document.getElementById('spyTeamBList');
   function renderBridgeMember(p) {
     var r = p.rank || 0;
-    var tag = (r && window.getRankName) ? '<span class="teamsplit-rank-tag">' + window.getRankName(r) + '</span>' : '';
+    var tag = renderRankIcon(r);
     var ag = p.user_id ? agentsMap[String(p.user_id)] : null;
     var agPill = ag ? '<span class="rt-mini-agent" style="--agent-rc:' + esc(ag.rc || '#ff4655') + ';"><img src="' + esc(RT.getAgentThumbUrl(ag)) + '" alt=""><span>' + esc(ag.cn) + '</span></span>' : '';
     var botBadge = RT.isBotPlayer(p) ? '<span class="rt-bot-badge" translate="no">BOT</span>' : '';
@@ -774,7 +782,7 @@ function renderSpyLobby() {
       var canPick = !isRef && !!uid && (host || isSelf);
       var agentEntry = !isRef && uid ? agentsMap[uid] : null;
       var rk = p.rank || 0;
-      var rankTag = (rk && window.getRankName) ? '<span class="spy-rank-tag">' + window.getRankName(rk) + '</span>' : '';
+      var rankTag = renderRankIcon(rk);
       var hostTag = isPlayerHost ? '<span class="spy-host-badge">房主</span>' : '';
       var refTag = isRef ? '<span class="spy-ref-badge">裁判/OB</span>' : '';
       var selfTag = isSelf ? '<span class="rt-self-badge">我</span>' : '';
@@ -929,7 +937,7 @@ function renderLobbyGameView() {
   function rankTagOf(name) {
     var rk = 0; var ps = lobbyState.players || [];
     for (var i = 0; i < ps.length; i++) { if (ps[i].name === name) { rk = ps[i].rank || 0; break; } }
-    return (rk && window.getRankName) ? ' <span class="spy-rank-tag">' + window.getRankName(rk) + '</span>' : '';
+    return renderRankIcon(rk);
   }
   function agentPillByUid(uid) {
     if (!RT || !uid) return '';

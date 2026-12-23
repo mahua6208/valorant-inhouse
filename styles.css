@@ -2380,6 +2380,24 @@ body.drawer-open .mobile-drawer {
   color: var(--accent-text);
   flex-shrink: 0;
 }
+.spy-rank-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.spy-reveal-name .spy-rank-icon {
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+}
+.spy-reveal-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
 .ts-row-empty {
   background: transparent;
   border: 1px dashed var(--border-subtle);

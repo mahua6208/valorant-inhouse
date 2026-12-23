@@ -1298,13 +1298,13 @@ function openSpyMode() {
   const listB = document.getElementById('spyTeamBList');
   if (listA) listA.innerHTML = spyTeamA.map(function(p) {
     var r = p.rank || 0;
-    var tag = r ? '<span class="teamsplit-rank-tag">' + getRankName(r) + '</span>' : '';
-    return '<div class="spy-team-member" data-pid="' + p.id + '">' + escapeHtml(p.name) + tag + '</div>';
+    var tag = r ? '<img class="spy-rank-icon" src="' + getRankIcon(r) + '" alt="' + getRankName(r) + '" title="' + getRankName(r) + '" loading="lazy">' : '';
+    return '<div class="spy-team-member" data-pid="' + p.id + '"><span class="spy-member-left">' + escapeHtml(p.name) + tag + '</span></div>';
   }).join('');
   if (listB) listB.innerHTML = spyTeamB.map(function(p) {
     var r = p.rank || 0;
-    var tag = r ? '<span class="teamsplit-rank-tag">' + getRankName(r) + '</span>' : '';
-    return '<div class="spy-team-member" data-pid="' + p.id + '">' + escapeHtml(p.name) + tag + '</div>';
+    var tag = r ? '<img class="spy-rank-icon" src="' + getRankIcon(r) + '" alt="' + getRankName(r) + '" title="' + getRankName(r) + '" loading="lazy">' : '';
+    return '<div class="spy-team-member" data-pid="' + p.id + '"><span class="spy-member-left">' + escapeHtml(p.name) + tag + '</span></div>';
   }).join('');
 
   // 显示内鬼面板
