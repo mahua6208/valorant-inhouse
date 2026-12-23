@@ -161,8 +161,11 @@ CREATE INDEX IF NOT EXISTS idx_inhouse_matches_room_created ON public.inhouse_ma
 CREATE INDEX IF NOT EXISTS idx_inhouse_matches_status ON public.inhouse_matches(status, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_inhouse_secrets_room_user ON public.inhouse_match_secrets(room_code, user_id);
+CREATE INDEX IF NOT EXISTS idx_inhouse_submissions_room ON public.inhouse_submissions(room_code);
 CREATE INDEX IF NOT EXISTS idx_inhouse_submissions_match_team ON public.inhouse_submissions(match_id, team);
+CREATE INDEX IF NOT EXISTS idx_inhouse_votes_room ON public.inhouse_votes(room_code);
 CREATE INDEX IF NOT EXISTS idx_inhouse_votes_match_round_team ON public.inhouse_votes(match_id, round_no, team);
+CREATE INDEX IF NOT EXISTS idx_inhouse_reviews_room ON public.inhouse_evidence_reviews(room_code);
 CREATE INDEX IF NOT EXISTS idx_inhouse_reviews_match_team ON public.inhouse_evidence_reviews(match_id, team);
 
 -- ----------------------------------------------------------------------------
@@ -194,10 +197,11 @@ STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.inhouse_members m
-    WHERE m.room_code = p_room_code AND m.user_id = p_uid
-  );
+  SELECT p_uid = (SELECT auth.uid())
+     AND EXISTS (
+       SELECT 1 FROM public.inhouse_members m
+       WHERE m.room_code = p_room_code AND m.user_id = p_uid
+     );
 $$;
 
 REVOKE ALL ON FUNCTION public.inhouse_is_member(text, uuid) FROM PUBLIC, anon;
@@ -2126,7 +2130,6 @@ DECLARE
 BEGIN
   FOREACH fn IN ARRAY ARRAY[
     'public.inhouse_task_catalog()',
-    'public._inhouse_check_host_failover(text)',
     'public.inhouse_get_room_snapshot(text)',
     'public.inhouse_create_room(text, text, integer)',
     'public.inhouse_join_room(text, text, integer)',
@@ -2145,7 +2148,6 @@ BEGIN
     'public.inhouse_submit_postgame(text, uuid, text, text)',
     'public.inhouse_start_voting(text, uuid)',
     'public.inhouse_cast_vote(text, uuid, uuid, boolean)',
-    'public._inhouse_tally_team_votes(uuid, integer, text)',
     'public.inhouse_advance_vote(text, uuid)',
     'public.inhouse_advance_reveal_stage(text, uuid, text)',
     'public.inhouse_review_evidence(text, uuid, text)',
@@ -2156,6 +2158,9 @@ BEGIN
     EXECUTE 'REVOKE ALL ON FUNCTION ' || fn || ' FROM PUBLIC, anon';
     EXECUTE 'GRANT EXECUTE ON FUNCTION ' || fn || ' TO authenticated';
   END LOOP;
+  -- 内部辅助函数严禁客户端直接调用（防止提前窥探票型或绕过外层校验）
+  REVOKE ALL ON FUNCTION public._inhouse_check_host_failover(text) FROM PUBLIC, anon, authenticated;
+  REVOKE ALL ON FUNCTION public._inhouse_tally_team_votes(uuid, integer, text) FROM PUBLIC, anon, authenticated;
 END $$;
 
 COMMIT;
