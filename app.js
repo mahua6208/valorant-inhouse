@@ -708,7 +708,7 @@ function renderRuleLibraryBody() {
         const cleanDesc = scope && rawDesc.startsWith(scope + '：')
           ? rawDesc.slice(scope.length + 1)
           : rawDesc;
-        const scopeCls = scope === '一整局' ? ' is-fullgame' : '';
+        const scopeCls = scope === '整个回合' ? ' is-fullgame' : '';
         return (
           `<div class="rule-lib-item rule-lib-spy-item">` +
             `<span class="rule-lib-idx" translate="no">${num}</span>` +
