@@ -99,6 +99,8 @@ const spyTasks = [
 ];
 
 const spyPhases = ['assigning', 'playing', 'voting', 'revealed'];
+window.maps = maps;
+window.agents = agents;
 window.spyTasks = spyTasks;
 
 // ===== Supabase 单例 =====

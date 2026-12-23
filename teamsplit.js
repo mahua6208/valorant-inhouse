@@ -11,6 +11,12 @@ let currentHostUserId = null;
 let roomSubscription = null;
 let isLeaving = false;
 let currentPlayers = [];
+let currentView = 'create';
+let currentTeamA = [];
+let currentTeamB = [];
+let currentTactics = {};
+let botOpPending = false;
+let tacticsOpPending = false;
 
 // ========== 身份获取 ==========
 // localStorage 安全封装：Safari 无痕 / 禁用 Cookie 时会抛 SecurityError，
@@ -42,6 +48,10 @@ async function getUserId() {
     currentPlayerName = '';
     currentPlayers = [];
     currentRoomCode = null;
+    currentTeamA = [];
+    currentTeamB = [];
+    currentTactics = {};
+    currentView = 'create';
   }
   return currentUserId;
 }
@@ -54,7 +64,8 @@ function generateRoomCode() {
   return Array.from(array, x => chars[x % chars.length]).join('');
 }
 
-function showTeamsplitView(view) {
+function showTeamsplitView(view, skipAnim) {
+  currentView = view;
   const createEl = document.getElementById('teamsplitCreate');
   const lobbyEl = document.getElementById('teamsplitLobby');
   const resultEl = document.getElementById('teamsplitResult');
@@ -64,16 +75,24 @@ function showTeamsplitView(view) {
   if (resultEl) { resultEl.style.display = 'none'; resultEl.classList.remove('slide-left','slide-right'); }
   if (spyEl) spyEl.style.display = 'none';
   if (view === 'create' && createEl) createEl.style.display = '';
-  else if (view === 'lobby' && lobbyEl) lobbyEl.style.display = '';
+  else if (view === 'lobby' && lobbyEl) {
+    lobbyEl.style.display = '';
+    renderLobbyTacticsMap();
+  }
   else if (view === 'result' && resultEl) {
     resultEl.style.display = '';
-    // 触发对决入场动画
-    const teamA = resultEl.querySelector('.teamsplit-team:first-child');
-    const teamB = resultEl.querySelector('.teamsplit-team:last-child');
-    const vs = resultEl.querySelector('.teamsplit-vs');
-    if (teamA) { teamA.classList.remove('slide-left'); void teamA.offsetWidth; teamA.classList.add('slide-left'); }
-    if (teamB) { teamB.classList.remove('slide-right'); void teamB.offsetWidth; teamB.classList.add('slide-right'); }
-    if (vs) { vs.classList.remove('animate-vs'); void vs.offsetWidth; vs.classList.add('animate-vs'); }
+    if (!skipAnim) {
+      // 触发对决入场动画
+      const teamA = resultEl.querySelector('.teamsplit-team:first-child');
+      const teamB = resultEl.querySelector('.teamsplit-team:last-child');
+      const vs = resultEl.querySelector('.teamsplit-vs');
+      if (teamA) { teamA.classList.remove('slide-left'); void teamA.offsetWidth; teamA.classList.add('slide-left'); }
+      if (teamB) { teamB.classList.remove('slide-right'); void teamB.offsetWidth; teamB.classList.add('slide-right'); }
+      if (vs) { vs.classList.remove('animate-vs'); void vs.offsetWidth; vs.classList.add('animate-vs'); }
+    }
+  }
+  else if (view === 'spy' && spyEl) {
+    spyEl.style.display = '';
   }
 }
 
@@ -101,26 +120,63 @@ function getRankIcon(rank) {
 window.getRankName = getRankName;
 window.getRankIcon = getRankIcon;
 
-function teamRow(p, idx) {
+function teamRow(p, idx, teamKey, animate) {
+  const RT = window.RoomTactics;
   const pr = p.rank || 0;
   const rankIcon = pr ? '<img class="teamsplit-rank-icon" src="' + getRankIcon(pr) + '" alt="' + getRankName(pr) + '" title="' + getRankName(pr) + '" loading="lazy">' : '';
   const initial = escapeHtml((p.name || 'P').charAt(0).toUpperCase());
+  const uid = String(p.user_id || '');
+  const isSelf = !!currentUserId && uid === String(currentUserId);
+  const isHost = isCurrentUserHost();
+  const isBot = RT ? RT.isBotPlayer(p) : false;
+  const agentsMap = (currentTactics && currentTactics.agents) || {};
+  const agentEntry = uid ? agentsMap[uid] : null;
+  const canPick = !!uid && (isHost || isSelf);
+
+  const badgeHtml = RT ? RT.renderAgentBadge(agentEntry) : '';
+  const pickerHtml = (RT && canPick)
+    ? RT.renderPlayerPicker({
+        scope: 'teamsplit',
+        userId: uid,
+        teamKey: teamKey || '',
+        agentEntry: agentEntry,
+        isSelf: isSelf,
+        onPoolChange: 'tsSetPlayerPool',
+        onRoll: 'tsRollPlayerAgent'
+      })
+    : '';
+
+  const animStyle = animate ? ' style="animation-delay:' + (0.14 + (idx || 0) * 0.06) + 's;"' : '';
+  const rowCls = 'teamsplit-player-row ts-tactics-row' + (isSelf ? ' is-self' : '') + (animate ? '' : ' no-anim');
+
   return (
-    '<div class="teamsplit-player-row" style="animation-delay:' + (0.18 + (idx || 0) * 0.08) + 's;">' +
-      '<span class="ts-row-avatar">' + initial + '</span>' +
-      rankIcon +
-      '<span class="ts-row-name">' + escapeHtml(p.name) + '</span>' +
-      (pr ? '<span class="teamsplit-rank-tag">' + getRankName(pr) + '</span>' : '') +
+    '<div class="' + rowCls + '"' + animStyle + '>' +
+      '<div class="ts-row-player">' +
+        '<span class="ts-row-avatar">' + initial + '</span>' +
+        rankIcon +
+        '<div class="ts-row-identity">' +
+          '<div class="ts-row-name-line">' +
+            '<span class="ts-row-name">' + escapeHtml(p.name) + '</span>' +
+            (isSelf ? '<span class="rt-self-badge">我</span>' : '') +
+            (isBot ? '<span class="rt-bot-badge" translate="no">BOT</span>' : '') +
+          '</div>' +
+          (pr ? '<span class="ts-row-rank-sub">' + getRankName(pr) + '</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="ts-row-tactics">' +
+        badgeHtml +
+        pickerHtml +
+      '</div>' +
     '</div>'
   );
 }
 
-function renderTeamSlots(teamArr) {
+function renderTeamSlots(teamArr, teamKey, animate) {
   const rows = [];
   const total = Math.max(5, teamArr.length);
   for (let i = 0; i < total; i++) {
     if (teamArr[i]) {
-      rows.push(teamRow(teamArr[i], i));
+      rows.push(teamRow(teamArr[i], i, teamKey, animate));
     } else {
       rows.push(
         '<div class="teamsplit-player-row ts-row-empty">' +
@@ -131,6 +187,109 @@ function renderTeamSlots(teamArr) {
     }
   }
   return rows.join('');
+}
+
+function renderLobbyTacticsMap() {
+  const box = document.getElementById('teamsplitLobbyMap');
+  const RT = window.RoomTactics;
+  if (!box || !RT) return;
+  if (!currentRoomCode) { box.innerHTML = ''; return; }
+  box.innerHTML = RT.renderMapBanner({
+    tactics: currentTactics,
+    isHost: isCurrentUserHost(),
+    scope: 'teamsplit_lobby',
+    compact: true,
+    handlers: {
+      draw: 'tsDrawMap',
+      toggleBanDrawer: 'tsToggleLobbyBanDrawer',
+      toggleBanMap: 'tsToggleBanMap',
+      resetBan: 'tsResetBanMaps',
+      clearMap: 'tsClearMap'
+    }
+  });
+}
+
+function renderTeamSplitResultView(animate) {
+  const RT = window.RoomTactics;
+  const isHost = isCurrentUserHost();
+  const mapBox = document.getElementById('tsResultMapBox');
+  if (mapBox && RT) {
+    mapBox.innerHTML = RT.renderMapBanner({
+      tactics: currentTactics,
+      isHost: isHost,
+      scope: 'teamsplit_result',
+      compact: false,
+      handlers: {
+        draw: 'tsDrawMap',
+        toggleBanDrawer: 'tsToggleResultBanDrawer',
+        toggleBanMap: 'tsToggleBanMap',
+        resetBan: 'tsResetBanMaps',
+        clearMap: 'tsClearMap'
+      }
+    });
+  }
+
+  const agentsMap = (currentTactics && currentTactics.agents) || {};
+  const teamModes = (currentTactics && currentTactics.team_modes) || {};
+  const hasAnyAgent = Object.keys(agentsMap).length > 0;
+  const hasTeamAAgent = currentTeamA.some(function(p) { return p.user_id && agentsMap[String(p.user_id)]; });
+  const hasTeamBAgent = currentTeamB.some(function(p) { return p.user_id && agentsMap[String(p.user_id)]; });
+
+  const globalBar = document.getElementById('tsGlobalTacticsBar');
+  if (globalBar && RT) {
+    globalBar.style.display = '';
+    if (isHost) {
+      globalBar.innerHTML =
+        '<div class="rt-global-left">' +
+          '<span class="rt-global-kicker" translate="no">AGENT RANDOMIZER</span>' +
+          '<span class="rt-global-tip">每队支持「标准5人位置组合（一突+二突+先锋+控场者+哨卫）」或每位成员按类别单抽</span>' +
+        '</div>' +
+        '<div class="rt-global-actions">' +
+          '<button type="button" class="rt-btn-primary" onclick="tsDrawTeamAgents(\'BOTH\',\'standard5\')">' + RT.CROWN_SVG + '<span>双队标准5人阵</span></button>' +
+          '<button type="button" class="rt-btn-ghost" onclick="tsDrawTeamAgents(\'BOTH\',\'free\')">' + RT.DICE_SVG + '<span>双队全随机</span></button>' +
+          (hasAnyAgent ? '<button type="button" class="rt-btn-ghost rt-btn-danger" onclick="tsClearTeamAgents(\'BOTH\')">清空特工</button>' : '') +
+        '</div>';
+    } else {
+      globalBar.innerHTML =
+        '<div class="rt-global-left">' +
+          '<span class="rt-global-kicker" translate="no">AGENT RANDOMIZER</span>' +
+          '<span class="rt-global-tip">在你的名字右侧选择位置类别即可单独随机特工，结果会实时同步给全房成员</span>' +
+        '</div>';
+    }
+  }
+
+  const barA = document.getElementById('teamAAgentBar');
+  const barB = document.getElementById('teamBAgentBar');
+  if (barA && RT) {
+    barA.innerHTML = RT.renderTeamAgentToolbar({
+      teamKey: 'A',
+      isHost: isHost,
+      teamSize: currentTeamA.length,
+      teamMode: teamModes.A || '',
+      hasAgents: hasTeamAAgent,
+      onStd5: 'tsDrawTeamAgentsStd5',
+      onFree: 'tsDrawTeamAgentsFree',
+      onClear: 'tsClearTeamAgents'
+    });
+  }
+  if (barB && RT) {
+    barB.innerHTML = RT.renderTeamAgentToolbar({
+      teamKey: 'B',
+      isHost: isHost,
+      teamSize: currentTeamB.length,
+      teamMode: teamModes.B || '',
+      hasAgents: hasTeamBAgent,
+      onStd5: 'tsDrawTeamAgentsStd5',
+      onFree: 'tsDrawTeamAgentsFree',
+      onClear: 'tsClearTeamAgents'
+    });
+  }
+
+  const ta = document.getElementById('teamAPlayers');
+  const tb = document.getElementById('teamBPlayers');
+  if (ta) ta.innerHTML = renderTeamSlots(currentTeamA, 'A', animate);
+  if (tb) tb.innerHTML = renderTeamSlots(currentTeamB, 'B', animate);
+  updateHostControls(isHost, currentPlayers.length || (currentTeamA.length + currentTeamB.length));
 }
 
 // ========== UI 更新 ==========
@@ -149,18 +308,21 @@ function updatePlayerList(players) {
     if (p) {
       const cls = p.id === currentPlayerId ? ' self' : '';
       const hostBadge = p.user_id === currentHostUserId ? '<span class="teamsplit-host-badge">房主</span>' : '';
+      const botBadge = (window.RoomTactics && window.RoomTactics.isBotPlayer(p))
+        ? '<span class="rt-bot-badge" translate="no">BOT</span>'
+        : '';
       const pRank = p.rank || 0;
       const rankIcon = pRank ? '<img class="teamsplit-rank-icon" src="' + getRankIcon(pRank) + '" alt="' + getRankName(pRank) + '" title="' + getRankName(pRank) + '" loading="lazy">' : '';
       const rankText = pRank ? '<span class="ts-slot-rank">' + getRankName(pRank) + '</span>' : '<span class="ts-slot-rank">未设段位</span>';
       let kickBtn = '';
       if (isHost && p.id !== currentPlayerId) {
-        kickBtn = '<button type="button" class="teamsplit-kick-btn" data-pid="' + p.id + '" title="踢出玩家" aria-label="踢出玩家">&times;</button>';
+        kickBtn = '<button type="button" class="teamsplit-kick-btn" data-pid="' + p.id + '" title="移出房间" aria-label="移出房间">&times;</button>';
       }
       slots.push(
         '<div class="teamsplit-player-chip' + cls + '">' +
           '<span class="ts-slot-num">' + String(i + 1).padStart(2, '0') + '</span>' +
           rankIcon +
-          '<div class="ts-slot-main"><div class="ts-slot-name">' + escapeHtml(p.name) + hostBadge + '</div>' + rankText + '</div>' +
+          '<div class="ts-slot-main"><div class="ts-slot-name">' + escapeHtml(p.name) + hostBadge + botBadge + '</div>' + rankText + '</div>' +
           kickBtn +
         '</div>'
       );
@@ -188,6 +350,79 @@ function updatePlayerList(players) {
     });
   });
   updateHostControls(isHost, currentPlayers.length);
+  updateBotBar(isHost);
+  renderLobbyTacticsMap();
+}
+
+function updateBotBar(isHost) {
+  const bar = document.getElementById('teamsplitBotBar');
+  if (!bar) return;
+  if (!isHost || !currentRoomCode) {
+    bar.style.display = 'none';
+    return;
+  }
+  bar.style.display = '';
+  const RT = window.RoomTactics;
+  const botCount = currentPlayers.filter(function(p) { return RT && RT.isBotPlayer(p); }).length;
+  const full = currentPlayers.length >= 10;
+  const btnFull = document.getElementById('btnAddBotsFull');
+  const btnOne = document.getElementById('btnAddOneBot');
+  const btnClear = document.getElementById('btnClearBots');
+  const hint = document.getElementById('teamsplitBotHint');
+  if (btnFull) {
+    btnFull.disabled = full || botOpPending;
+    btnFull.textContent = full ? '大厅已满 10 人' : ('一键补满 10 人 (+' + (10 - currentPlayers.length) + ')');
+  }
+  if (btnOne) btnOne.disabled = full || botOpPending;
+  if (btnClear) {
+    btnClear.style.display = botCount > 0 ? '' : 'none';
+    btnClear.disabled = botOpPending;
+    btnClear.textContent = '清除假人 (' + botCount + ')';
+  }
+  if (hint) {
+    hint.textContent = botCount > 0
+      ? ('当前含 ' + botCount + ' 名模拟假人，支持段位分队、随机地图、随机英雄与内鬼全流程')
+      : '一键填充模拟假人用于测试分队与选人（永久保留）';
+  }
+}
+
+async function addTeamSplitBots(count) {
+  if (!currentRoomCode || !isCurrentUserHost() || botOpPending) return;
+  botOpPending = true;
+  updateBotBar(true);
+  try {
+    const res = await supabase.rpc('teamsplit_add_bots', {
+      p_room_code: currentRoomCode,
+      p_count: count ? parseInt(count, 10) : null
+    });
+    if (res.error) throw res.error;
+    if (Array.isArray(res.data)) updatePlayerList(res.data);
+    else await refreshPlayers();
+    showToast(count ? ('已添加 ' + count + ' 名模拟假人') : '已一键补满模拟假人至 10 人', 2000);
+  } catch (e) {
+    showToast('添加模拟假人失败: ' + (e.message || '未知错误'), 3000);
+  } finally {
+    botOpPending = false;
+    updateBotBar(isCurrentUserHost());
+  }
+}
+
+async function clearTeamSplitBots() {
+  if (!currentRoomCode || !isCurrentUserHost() || botOpPending) return;
+  botOpPending = true;
+  updateBotBar(true);
+  try {
+    const res = await supabase.rpc('teamsplit_clear_bots', { p_room_code: currentRoomCode });
+    if (res.error) throw res.error;
+    if (Array.isArray(res.data)) updatePlayerList(res.data);
+    else await refreshPlayers();
+    showToast('已清除全部模拟假人', 2000);
+  } catch (e) {
+    showToast('清除假人失败: ' + (e.message || '未知错误'), 3000);
+  } finally {
+    botOpPending = false;
+    updateBotBar(isCurrentUserHost());
+  }
 }
 
 function isCurrentUserHost() {
@@ -249,6 +484,9 @@ async function createRoom() {
     if (result.error) throw result.error;
     currentRoomCode = code;
     currentPlayers = [];
+    currentTeamA = [];
+    currentTeamB = [];
+    currentTactics = {};
     currentHostUserId = userId;
     const codeDisplay = document.getElementById('roomCodeDisplay');
     codeDisplay.textContent = code;
@@ -276,6 +514,9 @@ async function joinRoom() {
     if (result.error || !result.data) throw new Error('房间不存在或已开始');
     currentRoomCode = code;
     currentHostUserId = result.data.host_user_id || null;
+    currentTactics = (result.data.spy_state && result.data.spy_state.tactics) || {};
+    currentTeamA = [];
+    currentTeamB = [];
     const codeDisplay = document.getElementById('roomCodeDisplay');
     codeDisplay.textContent = code;
     codeDisplay.style.cursor = 'pointer';
@@ -513,23 +754,30 @@ function handlePlayersChanged(payload) {
 function handleRoomChanged(payload) {
   if (!currentRoomCode) return;
   const newRow = (payload && payload.new) ? payload.new : {};
+  const state = newRow.spy_state || {};
+  if (state.tactics) {
+    currentTactics = state.tactics;
+  }
   if (newRow.status === 'done') {
-    if (!isCurrentUserHost()) {
-      const split = newRow.spy_state && newRow.spy_state.split;
-      if (split && split.teamA && split.teamB) {
-        const ta = document.getElementById('teamAPlayers');
-        const tb = document.getElementById('teamBPlayers');
-        if (ta) ta.innerHTML = renderTeamSlots(split.teamA);
-        if (tb) tb.innerHTML = renderTeamSlots(split.teamB);
-        // 非房主也要能开内鬼面板：ts_spy_teams 原先只有房主 doSplit 时写过，
-        // 其他玩家点「内鬼模式」会被 "请先完成分队" 挡住，永远看不到自己的身份
-        // （2026-10-14 静态核对发现，桥接路径功能缺陷之一）。
-        lsSet('ts_spy_teams', JSON.stringify({ roomCode: currentRoomCode, teamA: split.teamA, teamB: split.teamB }));
+    const split = state.split;
+    if (split && split.teamA && split.teamB) {
+      currentTeamA = split.teamA;
+      currentTeamB = split.teamB;
+      lsSet('ts_spy_teams', JSON.stringify({ roomCode: currentRoomCode, teamA: split.teamA, teamB: split.teamB }));
+      if (currentView === 'result') {
+        // 已在结果页：静默局部刷新地图/特工，不重播入场动画
+        renderTeamSplitResultView(false);
+      } else if (currentView === 'spy') {
+        // 已在桥接内鬼页：由 spy-mode 负责渲染桥接视图
+      } else if (!isCurrentUserHost()) {
+        renderTeamSplitResultView(true);
         showTeamsplitView('result');
       }
     }
   } else if (newRow.status === 'waiting') {
-    if (!isCurrentUserHost()) {
+    if (currentView === 'lobby') {
+      renderLobbyTacticsMap();
+    } else if (!isCurrentUserHost()) {
       showTeamsplitView('lobby');
       refreshPlayers();
     }
@@ -588,17 +836,25 @@ async function doSplit(mode) {
       .select('spy_state').eq('code', currentRoomCode).single();
     if (selErr) throw selErr;
     const baseState = (curState && curState.spy_state) || {};
-    const merged = Object.assign({}, baseState, { split: { teamA: teamA, teamB: teamB } });
+    // 保留大厅中已经抽好的地图与 Ban 图，但重新分队后重置特工分配避免跨队撞英雄
+    const prevTactics = baseState.tactics || currentTactics || {};
+    const nextTactics = Object.assign({}, prevTactics, { agents: {}, team_modes: {} });
+    const merged = Object.assign({}, baseState, {
+      split: { teamA: teamA, teamB: teamB },
+      tactics: nextTactics
+    });
     const { error: splitErr } = await supabase.from('rooms')
       .update({ status: 'done', spy_state: merged })
       .eq('code', currentRoomCode);
     if (splitErr) throw splitErr;
 
+    currentTeamA = teamA;
+    currentTeamB = teamB;
+    currentTactics = nextTactics;
     const ta = document.getElementById('teamAPlayers');
     const tb = document.getElementById('teamBPlayers');
     if (!ta || !tb) throw new Error('页面未就绪，请刷新重试');
-    ta.innerHTML = renderTeamSlots(teamA);
-    tb.innerHTML = renderTeamSlots(teamB);
+    renderTeamSplitResultView(true);
     showTeamsplitView('result');
     lsSet('ts_last_result', JSON.stringify({ roomCode: currentRoomCode, teamA: teamA, teamB: teamB }));
     lsSet('ts_spy_teams', JSON.stringify({ roomCode: currentRoomCode, teamA: teamA, teamB: teamB }));
@@ -677,6 +933,9 @@ async function leaveRoom() {
   currentPlayerId = null;
   currentPlayerName = '';
   currentPlayers = [];
+  currentTeamA = [];
+  currentTeamB = [];
+  currentTactics = {};
   lsRemove('ts_spy_teams');
   lsRemove('ts_last_result');
   const ri = document.getElementById('roomCodeInput');
@@ -714,6 +973,24 @@ async function initTeamSplitView() {
     showTeamsplitView('lobby');
     const autoJoined = await tryAutoJoin(currentRoomCode);
     if (autoJoined) {
+      try {
+        const roomRow = await supabase.from('rooms').select('status,host_user_id,spy_state').eq('code', currentRoomCode).single();
+        if (roomRow.data) {
+          currentHostUserId = roomRow.data.host_user_id || currentHostUserId;
+          const st = roomRow.data.spy_state || {};
+          currentTactics = st.tactics || {};
+          if (roomRow.data.status === 'done' && st.split && st.split.teamA && st.split.teamB) {
+            currentTeamA = st.split.teamA;
+            currentTeamB = st.split.teamB;
+            await refreshPlayers();
+            subscribeToRoom(currentRoomCode);
+            renderTeamSplitResultView(false);
+            showTeamsplitView('result', true);
+            lsRemove('ts_current_room');
+            return;
+          }
+        }
+      } catch (e) {}
       await refreshPlayers();
       subscribeToRoom(currentRoomCode);
       lsRemove('ts_current_room');
@@ -728,14 +1005,19 @@ async function initTeamSplitView() {
       const parsed = JSON.parse(lastResult);
       if (parsed.roomCode && parsed.teamA && parsed.teamB) {
         currentRoomCode = parsed.roomCode;
-        // 恢复房主身份，使刷新后「重新分队」仍可用
+        currentTeamA = parsed.teamA;
+        currentTeamB = parsed.teamB;
+        // 恢复房主身份、最新战术数据并重新订阅 Realtime
         try {
-          const rr = await supabase.from('rooms').select('host_user_id').eq('code', currentRoomCode).single();
-          if (rr.data) currentHostUserId = rr.data.host_user_id || null;
+          const rr = await supabase.from('rooms').select('host_user_id,spy_state').eq('code', currentRoomCode).single();
+          if (rr.data) {
+            currentHostUserId = rr.data.host_user_id || null;
+            currentTactics = (rr.data.spy_state && rr.data.spy_state.tactics) || {};
+          }
         } catch (e) {}
-        document.getElementById('teamAPlayers').innerHTML = renderTeamSlots(parsed.teamA);
-        document.getElementById('teamBPlayers').innerHTML = renderTeamSlots(parsed.teamB);
-        showTeamsplitView('result');
+        subscribeToRoom(currentRoomCode);
+        renderTeamSplitResultView(false);
+        showTeamsplitView('result', true);
         lsRemove('ts_last_result');
         return;
       }
@@ -778,6 +1060,154 @@ function fallbackCopy(text) {
   document.body.removeChild(ta);
 }
 
+// ========== 房间随机地图 & 随机特工（全员同步）==========
+async function applyTeamSplitTactics(action, payload, okMsg) {
+  const RT = window.RoomTactics;
+  if (!RT || !currentRoomCode || tacticsOpPending) return;
+  tacticsOpPending = true;
+  try {
+    const newState = await RT.updateTactics(currentRoomCode, action, payload);
+    if (newState && newState.tactics) {
+      currentTactics = newState.tactics;
+    }
+    if (currentView === 'result') renderTeamSplitResultView(false);
+    else if (currentView === 'lobby') renderLobbyTacticsMap();
+    if (okMsg) showToast(okMsg, 2000);
+  } catch (e) {
+    showToast('操作失败: ' + (e.message || '未知错误'), 2800);
+  } finally {
+    tacticsOpPending = false;
+  }
+}
+
+async function tsDrawMap() {
+  const RT = window.RoomTactics;
+  if (!RT || !isCurrentUserHost()) { showToast('仅房主可随机选图', 2000); return; }
+  const banned = Array.isArray(currentTactics.banned) ? currentTactics.banned : [];
+  const curEn = currentTactics.map ? currentTactics.map.en : null;
+  const picked = RT.pickRandomMap(banned, curEn);
+  if (picked.error) { showToast(picked.error, 2600); return; }
+  await applyTeamSplitTactics('set_map', { map: picked.map }, '本局地图已锁定：' + picked.map.cn);
+}
+
+function tsToggleLobbyBanDrawer() {
+  const RT = window.RoomTactics;
+  if (!RT || !isCurrentUserHost()) return;
+  RT.toggleBanDrawer('teamsplit_lobby');
+  renderLobbyTacticsMap();
+}
+
+function tsToggleResultBanDrawer() {
+  const RT = window.RoomTactics;
+  if (!RT || !isCurrentUserHost()) return;
+  RT.toggleBanDrawer('teamsplit_result');
+  renderTeamSplitResultView(false);
+}
+
+async function tsToggleBanMap(mapEn) {
+  if (!isCurrentUserHost()) return;
+  const banned = Array.isArray(currentTactics.banned) ? currentTactics.banned.slice() : [];
+  const idx = banned.indexOf(mapEn);
+  if (idx >= 0) banned.splice(idx, 1);
+  else banned.push(mapEn);
+  await applyTeamSplitTactics('set_map', { banned: banned });
+}
+
+async function tsResetBanMaps() {
+  if (!isCurrentUserHost()) return;
+  await applyTeamSplitTactics('set_map', { banned: [] }, '已重置地图禁用');
+}
+
+async function tsClearMap() {
+  if (!isCurrentUserHost()) return;
+  await applyTeamSplitTactics('set_map', { map: null }, '已清除本局地图');
+}
+
+function tsSetPlayerPool(userId, pool) {
+  if (window.RoomTactics) {
+    window.RoomTactics.setPlayerPool('teamsplit', userId, pool);
+  }
+}
+
+async function tsRollPlayerAgent(userId, teamKey) {
+  const RT = window.RoomTactics;
+  if (!RT || !currentRoomCode) return;
+  const isHost = isCurrentUserHost();
+  if (!isHost && String(userId) !== String(currentUserId)) {
+    showToast('只能为自己随机特工', 2000);
+    return;
+  }
+  const agentsMap = (currentTactics && currentTactics.agents) || {};
+  const currentAgent = agentsMap[String(userId)] || null;
+  const pool = RT.getPlayerPool('teamsplit', userId, currentAgent);
+  const teamArr = teamKey === 'A' ? currentTeamA : (teamKey === 'B' ? currentTeamB : currentTeamA.concat(currentTeamB));
+  const teammateUsed = new Set();
+  teamArr.forEach(function(p) {
+    const uid = String(p.user_id || '');
+    if (uid && uid !== String(userId) && agentsMap[uid] && agentsMap[uid].id) {
+      teammateUsed.add(agentsMap[uid].id);
+    }
+  });
+  const picked = RT.pickSingleAgent(pool, teammateUsed, currentAgent ? currentAgent.id : null);
+  if (picked.error) { showToast(picked.error, 2600); return; }
+  const targetPlayer = teamArr.find(function(p) { return String(p.user_id) === String(userId); });
+  const who = targetPlayer ? targetPlayer.name : '你';
+  await applyTeamSplitTactics(
+    'set_player_agent',
+    { user_id: String(userId), agent: picked.agent, team_key: teamKey || null },
+    who + ' 已抽中：' + picked.agent.cn + '（' + picked.agent.slot + '）'
+  );
+}
+
+async function tsDrawTeamAgents(teamKey, mode) {
+  const RT = window.RoomTactics;
+  if (!RT || !isCurrentUserHost()) { showToast('仅房主可一键为整队抽特工', 2000); return; }
+  const targets = teamKey === 'BOTH' ? ['A', 'B'] : [teamKey];
+  const agentsPatch = {};
+  const removeUids = [];
+  const teamModesPatch = {};
+
+  for (let i = 0; i < targets.length; i++) {
+    const tk = targets[i];
+    const teamArr = tk === 'A' ? currentTeamA : currentTeamB;
+    if (!teamArr.length) continue;
+    teamArr.forEach(function(p) { if (p.user_id) removeUids.push(String(p.user_id)); });
+    const res = mode === 'standard5' ? RT.buildStandardFiveAgents(teamArr) : RT.buildFreeRandomAgents(teamArr);
+    if (res.error) { showToast(res.error, 2400); return; }
+    Object.assign(agentsPatch, res.agentsPatch);
+    teamModesPatch[tk] = mode;
+  }
+
+  if (!Object.keys(agentsPatch).length) { showToast('暂无可抽取特工的队员', 2000); return; }
+  const labelTeam = teamKey === 'BOTH' ? '双队' : (teamKey + '队');
+  const labelMode = mode === 'standard5' ? '标准 5 人位置组合' : '全池随机特工';
+  await applyTeamSplitTactics(
+    'set_team_agents',
+    { agents_patch: agentsPatch, remove_uids: removeUids, team_modes_patch: teamModesPatch },
+    labelTeam + '已锁定' + labelMode
+  );
+}
+
+function tsDrawTeamAgentsStd5(teamKey) { tsDrawTeamAgents(teamKey, 'standard5'); }
+function tsDrawTeamAgentsFree(teamKey) { tsDrawTeamAgents(teamKey, 'free'); }
+
+async function tsClearTeamAgents(teamKey) {
+  if (!isCurrentUserHost()) return;
+  if (teamKey === 'BOTH') {
+    await applyTeamSplitTactics('clear_agents', {}, '已清空全部特工分配');
+    return;
+  }
+  const teamArr = teamKey === 'A' ? currentTeamA : currentTeamB;
+  const removeUids = teamArr.map(function(p) { return String(p.user_id || ''); }).filter(Boolean);
+  const teamModesPatch = {};
+  teamModesPatch[teamKey] = '';
+  await applyTeamSplitTactics(
+    'set_team_agents',
+    { agents_patch: {}, remove_uids: removeUids, team_modes_patch: teamModesPatch },
+    '已清空 ' + teamKey + ' 队特工'
+  );
+}
+
 window.copyRoomCode = copyRoomCode;
 window.initTeamSplitView = initTeamSplitView;
 window.createRoom = createRoom;
@@ -787,6 +1217,20 @@ window.joinLobby = joinLobby;
 window.doSplit = doSplit;
 window.resetSplit = resetSplit;
 window.leaveRoom = leaveRoom;
+window.addTeamSplitBots = addTeamSplitBots;
+window.clearTeamSplitBots = clearTeamSplitBots;
+window.tsDrawMap = tsDrawMap;
+window.tsToggleLobbyBanDrawer = tsToggleLobbyBanDrawer;
+window.tsToggleResultBanDrawer = tsToggleResultBanDrawer;
+window.tsToggleBanMap = tsToggleBanMap;
+window.tsResetBanMaps = tsResetBanMaps;
+window.tsClearMap = tsClearMap;
+window.tsSetPlayerPool = tsSetPlayerPool;
+window.tsRollPlayerAgent = tsRollPlayerAgent;
+window.tsDrawTeamAgents = tsDrawTeamAgents;
+window.tsDrawTeamAgentsStd5 = tsDrawTeamAgentsStd5;
+window.tsDrawTeamAgentsFree = tsDrawTeamAgentsFree;
+window.tsClearTeamAgents = tsClearTeamAgents;
 
 // ========== 内鬼模式桥接 ==========
 let spyTeamA = [], spyTeamB = [];
@@ -817,6 +1261,7 @@ function openSpyMode() {
   }).join('');
 
   // 显示内鬼面板
+  currentView = 'spy';
   document.getElementById('teamsplitResult').style.display = 'none';
   document.getElementById('teamsplitSpy').style.display = '';
   // 初始化内鬼模式逻辑(需等待 DOM 渲染)
@@ -828,16 +1273,28 @@ function openSpyMode() {
         playerId: currentPlayerId,
         hostUserId: currentHostUserId,
         teamA: spyTeamA,
-        teamB: spyTeamB
+        teamB: spyTeamB,
+        tactics: currentTactics
       });
     }
   }, 50);
 }
 
-function closeSpyMode() {
+async function closeSpyMode() {
   if (window.leaveSpyMode) window.leaveSpyMode();
+  currentView = 'result';
   document.getElementById('teamsplitSpy').style.display = 'none';
   document.getElementById('teamsplitResult').style.display = '';
+  // 返回时同步最新战术状态（可能在桥接内鬼面板里抽了地图/特工）
+  if (currentRoomCode) {
+    try {
+      const rr = await supabase.from('rooms').select('spy_state').eq('code', currentRoomCode).single();
+      if (rr.data && rr.data.spy_state && rr.data.spy_state.tactics) {
+        currentTactics = rr.data.spy_state.tactics;
+      }
+    } catch (e) {}
+  }
+  renderTeamSplitResultView(false);
 }
 
 window.openSpyMode = openSpyMode;
@@ -858,5 +1315,9 @@ window.resetTeamSplitIdentity = function() {
   currentPlayerId = null;
   currentPlayerName = '';
   currentPlayers = [];
+  currentTeamA = [];
+  currentTeamB = [];
+  currentTactics = {};
+  currentView = 'create';
   isLeaving = false;
 };
