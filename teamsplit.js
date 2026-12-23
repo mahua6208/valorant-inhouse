@@ -306,24 +306,33 @@ function updatePlayerList(players) {
   for (let i = 0; i < totalSlots; i++) {
     const p = players[i];
     if (p) {
+      const RT = window.RoomTactics;
+      const isBot = !!(RT && RT.isBotPlayer(p));
+      const canEditBot = isHost && isBot;
       const cls = p.id === currentPlayerId ? ' self' : '';
       const hostBadge = p.user_id === currentHostUserId ? '<span class="teamsplit-host-badge">房主</span>' : '';
-      const botBadge = (window.RoomTactics && window.RoomTactics.isBotPlayer(p))
-        ? '<span class="rt-bot-badge" translate="no">BOT</span>'
-        : '';
+      const botBadge = isBot ? '<span class="rt-bot-badge" translate="no">BOT</span>' : '';
       const pRank = p.rank || 0;
       const rankIcon = pRank ? '<img class="teamsplit-rank-icon" src="' + getRankIcon(pRank) + '" alt="' + getRankName(pRank) + '" title="' + getRankName(pRank) + '" loading="lazy">' : '';
       const rankText = pRank ? '<span class="ts-slot-rank">' + getRankName(pRank) + '</span>' : '<span class="ts-slot-rank">未设段位</span>';
-      let kickBtn = '';
-      if (isHost && p.id !== currentPlayerId) {
-        kickBtn = '<button type="button" class="teamsplit-kick-btn" data-pid="' + p.id + '" title="移出房间" aria-label="移出房间">&times;</button>';
-      }
+      const editBtn = canEditBot
+        ? '<button type="button" class="teamsplit-edit-btn" data-pid="' + p.id + '" title="修改模拟玩家名字和段位" aria-label="修改模拟玩家">' + (RT.EDIT_SVG || '改') + '</button>'
+        : '';
+      const kickBtn = (isHost && p.id !== currentPlayerId)
+        ? '<button type="button" class="teamsplit-kick-btn" data-pid="' + p.id + '" title="移出房间" aria-label="移出房间">&times;</button>'
+        : '';
+      const actionsHtml = (editBtn || kickBtn)
+        ? '<div class="teamsplit-chip-actions">' + editBtn + kickBtn + '</div>'
+        : '';
+      const mainExtra = canEditBot
+        ? ' is-bot-editable" data-edit-pid="' + p.id + '" role="button" tabindex="0" title="点击修改模拟玩家名字和段位"'
+        : '"';
       slots.push(
         '<div class="teamsplit-player-chip' + cls + '">' +
           '<span class="ts-slot-num">' + String(i + 1).padStart(2, '0') + '</span>' +
           rankIcon +
-          '<div class="ts-slot-main"><div class="ts-slot-name">' + escapeHtml(p.name) + hostBadge + botBadge + '</div>' + rankText + '</div>' +
-          kickBtn +
+          '<div class="ts-slot-main' + mainExtra + '><div class="ts-slot-name">' + escapeHtml(p.name) + hostBadge + botBadge + '</div>' + rankText + '</div>' +
+          actionsHtml +
         '</div>'
       );
     } else {
@@ -339,6 +348,18 @@ function updatePlayerList(players) {
   list.style.display = '';
   list.style.alignItems = '';
   list.style.justifyContent = '';
+  list.querySelectorAll('.teamsplit-edit-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      editTeamSplitBot(parseInt(this.dataset.pid, 10));
+    });
+  });
+  list.querySelectorAll('.ts-slot-main.is-bot-editable').forEach(function(el) {
+    el.addEventListener('click', function(e) {
+      e.stopPropagation();
+      editTeamSplitBot(parseInt(this.dataset.editPid, 10));
+    });
+  });
   list.querySelectorAll('.teamsplit-kick-btn').forEach(function(btn) {
     btn.addEventListener('click', function(e) {
       e.stopPropagation();
@@ -381,9 +402,34 @@ function updateBotBar(isHost) {
   }
   if (hint) {
     hint.textContent = botCount > 0
-      ? ('当前含 ' + botCount + ' 名模拟假人，支持段位分队、随机地图、随机英雄与内鬼全流程')
-      : '一键填充模拟假人用于测试分队与选人（永久保留）';
+      ? ('当前含 ' + botCount + ' 名模拟假人（点击假人名字或铅笔图标可改名/改段位），支持平衡分队与全流程')
+      : '一键填充模拟假人用于测试分队与选人（支持自定义假人名字与段位）';
   }
+}
+
+function editTeamSplitBot(playerId) {
+  if (!currentRoomCode || !isCurrentUserHost()) return;
+  const target = currentPlayers.find(function(p) { return String(p.id) === String(playerId); });
+  const RT = window.RoomTactics;
+  if (!target || !RT || !RT.isBotPlayer(target) || typeof RT.openBotEditModal !== 'function') return;
+
+  RT.openBotEditModal({
+    moduleLabel: '内战分队',
+    name: target.name,
+    rank: target.rank || 5,
+    onSave: async function(newName, newRank) {
+      const res = await supabase.rpc('teamsplit_update_bot', {
+        p_room_code: currentRoomCode,
+        p_player_id: parseInt(target.id, 10),
+        p_name: newName,
+        p_rank: parseInt(newRank, 10)
+      });
+      if (res.error) throw res.error;
+      if (Array.isArray(res.data)) updatePlayerList(res.data);
+      else await refreshPlayers();
+      showToast('已更新模拟玩家「' + newName + '」（' + getRankName(newRank) + '）', 2000);
+    }
+  });
 }
 
 async function addTeamSplitBots(count) {
@@ -1219,6 +1265,7 @@ window.resetSplit = resetSplit;
 window.leaveRoom = leaveRoom;
 window.addTeamSplitBots = addTeamSplitBots;
 window.clearTeamSplitBots = clearTeamSplitBots;
+window.editTeamSplitBot = editTeamSplitBot;
 window.tsDrawMap = tsDrawMap;
 window.tsToggleLobbyBanDrawer = tsToggleLobbyBanDrawer;
 window.tsToggleResultBanDrawer = tsToggleResultBanDrawer;

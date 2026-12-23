@@ -2222,6 +2222,43 @@ body.drawer-open .mobile-drawer {
 }
 .teamsplit-rank-icon { width: 24px; height: 24px; flex-shrink: 0; }
 .ts-slot-main { flex: 1; min-width: 0; }
+.ts-slot-main.is-bot-editable {
+  cursor: pointer;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border-radius: var(--radius-xs);
+  transition: background var(--t-fast);
+}
+.ts-slot-main.is-bot-editable:hover {
+  background: var(--cyan-soft);
+}
+.ts-slot-main.is-bot-editable:hover .ts-slot-rank {
+  color: var(--tactical-cyan);
+}
+.teamsplit-chip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.teamsplit-edit-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(0, 229, 192, 0.35);
+  background: transparent;
+  color: var(--tactical-cyan);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+}
+.teamsplit-edit-btn svg { width: 13px; height: 13px; }
+.teamsplit-edit-btn:hover {
+  background: var(--tactical-cyan);
+  border-color: var(--tactical-cyan);
+  color: #081217;
+}
 .ts-slot-name {
   display: flex;
   align-items: center;
@@ -3701,6 +3738,95 @@ body.modal-open { overflow: hidden; }
   background: var(--amber);
   border-color: var(--amber);
   color: #141005;
+}
+.spy-team-btn-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-color: rgba(0, 229, 192, 0.42);
+  color: var(--tactical-cyan);
+}
+.spy-team-btn-edit svg { width: 12px; height: 12px; }
+.spy-team-btn-edit:hover {
+  background: var(--tactical-cyan);
+  border-color: var(--tactical-cyan);
+  color: #081217;
+}
+.spy-drag-name.is-bot-editable {
+  cursor: pointer;
+  padding: 2px 5px;
+  margin: -2px -5px;
+  border-radius: var(--radius-xs);
+  transition: background var(--t-fast);
+}
+.spy-drag-name.is-bot-editable:hover {
+  background: var(--cyan-soft);
+}
+
+/* 编辑模拟玩家弹窗（3×3 可视化段位快选） */
+.bot-edit-card {
+  width: 440px;
+  text-align: left;
+  padding: 28px 26px 24px;
+}
+.bot-edit-kicker {
+  font-family: var(--font-tech);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--tactical-cyan);
+  margin-bottom: 4px;
+}
+.bot-edit-card .auth-title { text-align: left; margin-bottom: 2px; }
+.bot-edit-card .auth-subtitle { text-align: left; margin-bottom: 18px; }
+.bot-edit-form { gap: 14px; }
+.bot-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bot-edit-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.bot-rank-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.bot-rank-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 8px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-zh);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--t-fast), background var(--t-fast), color var(--t-fast);
+}
+.bot-rank-item img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.bot-rank-item:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-panel-2);
+}
+.bot-rank-item.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .spy-btn-transfer-ref {
   border-color: rgba(232, 166, 64, 0.48) !important;

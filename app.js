@@ -917,6 +917,10 @@ async function init() {
         if (rlov && rlov.style.display !== 'none') {
           closeRuleLibraryModal();
         }
+        const bev = document.getElementById('botEditOverlay');
+        if (bev && bev.style.display !== 'none' && typeof window.closeBotEditModal === 'function') {
+          window.closeBotEditModal();
+        }
         hideToast();
       }
     });

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://media.valorant-api.com">
 
-<title>无畏契约 · 战术工具集 · V4.8.0</title>
+<title>无畏契约 · 战术工具集 · V4.8.1</title>
 
 <!-- 首屏同步主题：默认深色电竞风，遵循用户手动切换记录 -->
 <script>
@@ -40,7 +40,7 @@
   html.theme-light { background: #ECE8E1; color: #0F1923; }
   body { min-height: 100vh; overflow-x: hidden; font-family: 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 </style>
-<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
 <a href="#mainArea" class="skip-link">跳转到主内容</a>
@@ -181,7 +181,7 @@
     </li>
   </ul>
   <div class="drawer-footer">
-    <span class="drawer-ver">BUILD V4.8.0</span>
+    <span class="drawer-ver">BUILD V4.8.1</span>
     <a class="drawer-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
   </div>
 </aside>
@@ -893,7 +893,7 @@
     <div class="footer-left">
       <span class="footer-brand">VALORANT INHOUSE TACTICAL TOOLKIT</span>
       <span class="footer-sep">/</span>
-      <span class="footer-ver">V4.8.0</span>
+      <span class="footer-ver">V4.8.1</span>
     </div>
     <div class="footer-right">
       <a class="sidebar-feedback-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
@@ -1005,11 +1005,35 @@
   </div>
 </div>
 
+<!-- ===== 编辑模拟玩家弹窗（内战分队 & 内鬼模式共用）===== -->
+<div class="auth-overlay" id="botEditOverlay" role="dialog" aria-modal="true" aria-labelledby="botEditTitle" style="display:none;" onclick="if(event.target===this)closeBotEditModal()">
+  <div class="auth-card bot-edit-card">
+    <button type="button" class="auth-close" onclick="closeBotEditModal()" aria-label="关闭编辑弹窗">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 4l10 10M14 4L4 14"/></svg>
+    </button>
+    <div class="bot-edit-kicker" translate="no">BOT CONFIG // CUSTOMIZE</div>
+    <div class="auth-title" id="botEditTitle">编辑模拟玩家</div>
+    <div class="auth-subtitle" id="botEditSubtitle">修改模拟玩家显示名称与竞技段位</div>
+    <div class="auth-form bot-edit-form">
+      <div class="bot-edit-field">
+        <label class="bot-edit-label" for="botEditName">玩家名称（1~12 字）</label>
+        <input class="auth-input" id="botEditName" type="text" placeholder="输入自定义名称" maxlength="12" autocomplete="off" onkeydown="if(event.key==='Enter')saveBotEditModal()">
+      </div>
+      <div class="bot-edit-field">
+        <span class="bot-edit-label">选择竞技段位</span>
+        <div class="bot-rank-grid" id="botEditRankGrid" role="radiogroup" aria-label="选择模拟玩家段位"></div>
+      </div>
+      <div class="auth-error" id="botEditError"></div>
+      <button type="button" class="auth-btn btn-tac btn-tac-primary" id="botEditSaveBtn" onclick="saveBotEditModal()">保存修改</button>
+    </div>
+  </div>
+</div>
+
 <script src="app-data.js?v=21"></script>
-<script src="room-tactics.js?v=1"></script>
+<script src="room-tactics.js?v=2"></script>
 <script type="module" src="auth.js?v=41"></script>
-<script type="module" src="teamsplit.js?v=43"></script>
-<script type="module" src="spy-mode.js?v=45"></script>
-<script defer src="app.js?v=48"></script>
+<script type="module" src="teamsplit.js?v=44"></script>
+<script type="module" src="spy-mode.js?v=46"></script>
+<script defer src="app.js?v=49"></script>
 </body>
 </html>

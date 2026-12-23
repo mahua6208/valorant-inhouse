@@ -708,3 +708,95 @@ GRANT EXECUTE ON FUNCTION public.lobby_remove_player(text, text) TO authenticate
 
 REVOKE ALL ON FUNCTION public.lobby_reset_spy(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.lobby_reset_spy(text) TO authenticated;
+
+
+-- ------------------------------------------------------------
+-- 10. V4.8.1 新增：房主修改模拟假人名字与段位（内战分队 & 内鬼模式）
+--     已通过 Supabase 迁移 v481_bot_edit_rpc 同步至生产库
+-- ------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.teamsplit_update_bot(
+  p_room_code text,
+  p_player_id integer,
+  p_name      text,
+  p_rank      integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $$
+DECLARE
+  v_status   text;
+  v_host     uuid;
+  v_bot_uid  uuid;
+  v_name     text;
+  v_players  jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION '请先登录'; END IF;
+  SELECT status, host_user_id INTO v_status, v_host FROM public.rooms WHERE code = p_room_code FOR UPDATE;
+  IF v_host IS NULL THEN RAISE EXCEPTION '房间不存在'; END IF;
+  IF v_host <> auth.uid() THEN RAISE EXCEPTION '仅房主可修改模拟玩家'; END IF;
+  IF v_status <> 'waiting' THEN RAISE EXCEPTION '请先返回大厅再修改模拟玩家'; END IF;
+  SELECT user_id INTO v_bot_uid FROM public.players WHERE id = p_player_id AND room_code = p_room_code;
+  IF v_bot_uid IS NULL THEN RAISE EXCEPTION '目标玩家不存在'; END IF;
+  IF v_bot_uid::text NOT LIKE '00000000-0000-4b07-8000-%' THEN RAISE EXCEPTION '只能修改模拟玩家，不能修改真人信息'; END IF;
+  v_name := trim(COALESCE(p_name, ''));
+  IF char_length(v_name) < 1 OR char_length(v_name) > 12 THEN RAISE EXCEPTION '名字长度需在 1 ~ 12 个字符之间'; END IF;
+  IF p_rank IS NULL OR p_rank < 1 OR p_rank > 9 THEN RAISE EXCEPTION '段位必须在 1 ~ 9（黑铁~赋能）之间'; END IF;
+  IF EXISTS (SELECT 1 FROM public.players WHERE room_code = p_room_code AND id <> p_player_id AND lower(name) = lower(v_name)) THEN
+    RAISE EXCEPTION '房间内已存在同名玩家「%」', v_name;
+  END IF;
+  UPDATE public.players SET name = v_name, rank = p_rank WHERE id = p_player_id AND room_code = p_room_code;
+  SELECT COALESCE(jsonb_agg(to_jsonb(p) ORDER BY p.created_at, p.id), '[]'::jsonb) INTO v_players FROM public.players p WHERE p.room_code = p_room_code;
+  RETURN v_players;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.lobby_update_bot(
+  p_code    text,
+  p_user_id text,
+  p_name    text,
+  p_rank    integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $$
+DECLARE
+  v_state   jsonb;
+  v_host    uuid;
+  v_players jsonb;
+  v_target  jsonb;
+  v_is_bot  boolean;
+  v_name    text;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION '请先登录'; END IF;
+  SELECT spy_state, host_user_id INTO v_state, v_host FROM public.rooms WHERE code = p_code AND status = 'lobby' FOR UPDATE;
+  IF v_state IS NULL THEN RAISE EXCEPTION '房间不存在或已关闭'; END IF;
+  IF v_host <> auth.uid() THEN RAISE EXCEPTION '仅房主可修改模拟玩家'; END IF;
+  IF (v_state->>'phase') IS DISTINCT FROM 'lobby' THEN RAISE EXCEPTION '仅在大厅阶段可修改模拟玩家'; END IF;
+  v_players := COALESCE(v_state->'players', '[]'::jsonb);
+  SELECT pl INTO v_target FROM jsonb_array_elements(v_players) pl WHERE pl->>'user_id' = p_user_id LIMIT 1;
+  IF v_target IS NULL THEN RAISE EXCEPTION '目标模拟玩家不在房间内'; END IF;
+  v_is_bot := COALESCE((v_target->>'is_bot')::boolean, false) OR (p_user_id LIKE '00000000-0000-4b07-8000-%');
+  IF NOT v_is_bot THEN RAISE EXCEPTION '只能修改模拟玩家，不能修改真人信息'; END IF;
+  v_name := trim(COALESCE(p_name, ''));
+  IF char_length(v_name) < 1 OR char_length(v_name) > 12 THEN RAISE EXCEPTION '名字长度需在 1 ~ 12 个字符之间'; END IF;
+  IF p_rank IS NULL OR p_rank < 1 OR p_rank > 9 THEN RAISE EXCEPTION '段位必须在 1 ~ 9（黑铁~赋能）之间'; END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_players) pl WHERE pl->>'user_id' <> p_user_id AND lower(pl->>'name') = lower(v_name)) THEN
+    RAISE EXCEPTION '房间内已存在同名成员「%」', v_name;
+  END IF;
+  v_state := jsonb_set(v_state, '{players}', COALESCE((
+    SELECT jsonb_agg(CASE WHEN pl->>'user_id' = p_user_id THEN jsonb_set(jsonb_set(pl, '{name}', to_jsonb(v_name), true), '{rank}', to_jsonb(p_rank), true) ELSE pl END)
+    FROM jsonb_array_elements(v_players) pl
+  ), '[]'::jsonb), true);
+  UPDATE public.rooms SET spy_state = v_state WHERE code = p_code RETURNING spy_state INTO v_state;
+  RETURN v_state;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.teamsplit_update_bot(text, integer, text, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.teamsplit_update_bot(text, integer, text, integer) TO authenticated;
+REVOKE ALL ON FUNCTION public.lobby_update_bot(text, text, text, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.lobby_update_bot(text, text, text, integer) TO authenticated;

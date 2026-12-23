@@ -788,14 +788,21 @@ function renderSpyLobby() {
         var btnRef = !isBot
           ? '<button type="button" class="spy-team-btn spy-team-btn-ref' + (isRef ? ' active' : '') + '" title="' + (isRef ? '移出裁判席' : '设为裁判/OB（上帝视角）') + '" aria-label="' + (isRef ? '移出裁判席' : '设为裁判') + '" onclick="assignTeamFromCard(this,\'' + (isRef ? 'null' : 'REF') + '\')">' + (isRef ? '✓裁' : '裁') + '</button>'
           : '';
+        var btnEditBot = (isBot && uid)
+          ? '<button type="button" class="spy-team-btn spy-team-btn-edit" title="修改模拟玩家名字和段位" aria-label="修改模拟玩家" onclick="editLobbyBot(\'' + esc(uid) + '\')">' + ((RT && RT.EDIT_SVG) ? RT.EDIT_SVG : '改') + '</button>'
+          : '';
         var btnHost = (!isSelf && !isBot && uid)
           ? '<button type="button" class="spy-team-btn spy-team-btn-host" title="将房主权限转让给该成员" aria-label="转让房主" onclick="transferLobbyHost(\'' + esc(uid) + '\',\'' + esc(p.name) + '\')">转房主</button>'
           : '';
         var btnRm = (!isSelf && uid)
           ? '<button type="button" class="spy-team-btn spy-team-btn-rm" title="移出房间" aria-label="移出房间" onclick="removeLobbyMember(\'' + esc(uid) + '\',\'' + esc(p.name) + '\')">&times;</button>'
           : '';
-        actions = '<span class="spy-team-btn-row" onmousedown="event.stopPropagation()">' + btnA + btnB + btnRef + btnHost + btnRm + '</span>';
+        actions = '<span class="spy-team-btn-row" onmousedown="event.stopPropagation()">' + btnA + btnB + btnRef + btnEditBot + btnHost + btnRm + '</span>';
       }
+
+      var nameExtra = (host && isBot && uid)
+        ? ' is-bot-editable" role="button" tabindex="0" title="点击修改模拟玩家名字和段位" onmousedown="event.stopPropagation()" onclick="editLobbyBot(\'' + esc(uid) + '\')"'
+        : '"';
 
       var tacticsRow = '';
       if (RT && !isRef && (agentEntry || canPick)) {
@@ -818,7 +825,7 @@ function renderSpyLobby() {
 
       return '<div class="spy-drag-card spy-drag-card-assign' + (isSelf ? ' is-self' : '') + (isRef ? ' is-referee' : '') + (isMobile ? ' spy-drag-card-mobile' : '') + '" draggable="' + (host && !isMobile ? 'true' : 'false') + '" data-name="' + esc(p.name) + '" ondragstart="dragStart(event)">' +
         '<div class="spy-card-top-row">' +
-          '<span class="spy-drag-name">' + esc(p.name) + hostTag + refTag + selfTag + botTag + rankTag + '</span>' +
+          '<span class="spy-drag-name' + nameExtra + '>' + esc(p.name) + hostTag + refTag + selfTag + botTag + rankTag + '</span>' +
           actions +
         '</div>' +
         tacticsRow +
@@ -1308,6 +1315,33 @@ async function clearLobbyBots() {
   }
 }
 
+function editLobbyBot(userId) {
+  if (!lobbyState || !isHost() || !lobbyRoomCode || !userId) return;
+  var RT = window.RoomTactics;
+  var target = (lobbyState.players || []).find(function(p) { return String(p.user_id || '') === String(userId); });
+  if (!target || !RT || !RT.isBotPlayer(target) || typeof RT.openBotEditModal !== 'function') return;
+
+  RT.openBotEditModal({
+    moduleLabel: '内鬼模式',
+    name: target.name,
+    rank: target.rank || 5,
+    onSave: async function(newName, newRank) {
+      var sb = await getSupabase();
+      var res = await sb.rpc('lobby_update_bot', {
+        p_code: lobbyRoomCode,
+        p_user_id: String(userId),
+        p_name: newName,
+        p_rank: parseInt(newRank, 10)
+      });
+      if (res.error) throw res.error;
+      if (res.data) lobbyState = res.data;
+      renderSpyLobby();
+      var rkLabel = window.getRankName ? window.getRankName(newRank) : '';
+      window.showToast && window.showToast('已更新模拟玩家「' + newName + '」' + (rkLabel ? '（' + rkLabel + '）' : ''), 2000);
+    }
+  });
+}
+
 async function autoAssignLobbyTeams(mode) {
   if (!lobbyState || !isHost() || !lobbyRoomCode) return;
   try {
@@ -1746,6 +1780,7 @@ window.leaveLobbyRoom = leaveLobbyRoom;
 window.assignTeamFromCard = assignTeamFromCard;
 window.addLobbyBots = addLobbyBots;
 window.clearLobbyBots = clearLobbyBots;
+window.editLobbyBot = editLobbyBot;
 window.autoAssignLobbyTeams = autoAssignLobbyTeams;
 window.removeLobbyMember = removeLobbyMember;
 window.transferLobbyHost = transferLobbyHost;

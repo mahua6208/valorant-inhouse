@@ -30,6 +30,19 @@
   const MAP_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M2 3.8l4-1.3 4 1.3 4-1.3v9.7l-4 1.3-4-1.3-4 1.3V3.8z"/><path d="M6 2.5v9.7M10 3.8v9.7"/></svg>';
   const BAN_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 4.2l7.6 7.6"/></svg>';
   const BOT_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><rect x="2.5" y="4.5" width="11" height="8.5"/><path d="M8 2v2.5M5.8 8.3h.8M9.4 8.3h.8M5.8 10.7h4.4"/></svg>';
+  const EDIT_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><path d="M11.2 2.4l2.4 2.4-8 8H3.2v-2.4l8-8z"/></svg>';
+
+  const RANK_ITEMS = [
+    { value: 1, name: '黑铁' },
+    { value: 2, name: '青铜' },
+    { value: 3, name: '白银' },
+    { value: 4, name: '黄金' },
+    { value: 5, name: '铂金' },
+    { value: 6, name: '钻石' },
+    { value: 7, name: '超凡' },
+    { value: 8, name: '神话' },
+    { value: 9, name: '赋能' }
+  ];
 
   const MAP_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'%3E%3Crect width='320' height='180' fill='%2315232E'/%3E%3Cpath d='M0 90h320M160 0v180' stroke='%23ffffff' stroke-opacity='.07'/%3E%3Crect x='136' y='66' width='48' height='48' fill='none' stroke='%23FF4655' stroke-opacity='.45' stroke-width='2'/%3E%3C/svg%3E";
   const AGENT_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' fill='%2315232E'/%3E%3Ccircle cx='48' cy='38' r='16' fill='%232A3C4C'/%3E%3Cpath d='M22 84c3-16 14-24 26-24s23 8 26 24' fill='%232A3C4C'/%3E%3C/svg%3E";
@@ -451,6 +464,121 @@
     );
   }
 
+  // ===== 模拟玩家（BOT）名称与段位编辑弹窗（内战分队 & 内鬼模式共享）=====
+  let botEditState = null;
+
+  function renderBotRankGrid(selectedRank) {
+    const grid = document.getElementById('botEditRankGrid');
+    if (!grid) return;
+    grid.innerHTML = RANK_ITEMS.map(function (r) {
+      const active = Number(selectedRank) === r.value;
+      const iconUrl = typeof window.getRankIcon === 'function'
+        ? window.getRankIcon(r.value)
+        : ('assets/ranks/' + r.value + '.webp');
+      return (
+        '<button type="button" class="bot-rank-item' + (active ? ' active' : '') + '" role="radio" aria-checked="' + String(active) + '" data-rank="' + r.value + '" onclick="selectBotEditRank(' + r.value + ')">' +
+          '<img src="' + esc(iconUrl) + '" alt="' + esc(r.name) + '" loading="eager" decoding="async">' +
+          '<span>' + esc(r.name) + '</span>' +
+        '</button>'
+      );
+    }).join('');
+  }
+
+  function openBotEditModal(opts) {
+    const ov = document.getElementById('botEditOverlay');
+    const nameInput = document.getElementById('botEditName');
+    const sub = document.getElementById('botEditSubtitle');
+    const err = document.getElementById('botEditError');
+    const btn = document.getElementById('botEditSaveBtn');
+    if (!ov || !nameInput) return;
+
+    const initRank = (opts && opts.rank >= 1 && opts.rank <= 9) ? parseInt(opts.rank, 10) : 5;
+    botEditState = {
+      rank: initRank,
+      saving: false,
+      onSave: opts && typeof opts.onSave === 'function' ? opts.onSave : null
+    };
+
+    if (sub) sub.textContent = (opts && opts.moduleLabel) ? (opts.moduleLabel + ' · 修改模拟玩家显示名称与竞技段位') : '修改模拟玩家显示名称与竞技段位';
+    nameInput.value = (opts && opts.name) ? String(opts.name) : '';
+    if (err) err.textContent = '';
+    if (btn) { btn.disabled = false; btn.textContent = '保存修改'; }
+    renderBotRankGrid(initRank);
+
+    ov.style.display = 'flex';
+    document.body.classList.add('modal-open');
+    setTimeout(function () {
+      nameInput.focus();
+      nameInput.select();
+    }, 30);
+  }
+
+  function closeBotEditModal() {
+    const ov = document.getElementById('botEditOverlay');
+    if (ov) ov.style.display = 'none';
+    document.body.classList.remove('modal-open');
+    botEditState = null;
+  }
+
+  function selectBotEditRank(rank) {
+    if (!botEditState || botEditState.saving) return;
+    const r = parseInt(rank, 10);
+    if (r < 1 || r > 9) return;
+    botEditState.rank = r;
+    const grid = document.getElementById('botEditRankGrid');
+    if (grid) {
+      grid.querySelectorAll('.bot-rank-item').forEach(function (el) {
+        const active = parseInt(el.dataset.rank, 10) === r;
+        el.classList.toggle('active', active);
+        el.setAttribute('aria-checked', String(active));
+      });
+    }
+  }
+
+  async function saveBotEditModal() {
+    if (!botEditState || botEditState.saving) return;
+    const nameInput = document.getElementById('botEditName');
+    const err = document.getElementById('botEditError');
+    const btn = document.getElementById('botEditSaveBtn');
+    const name = nameInput ? nameInput.value.trim() : '';
+    const rank = botEditState.rank;
+
+    if (!name) {
+      if (err) err.textContent = '请输入模拟玩家名称';
+      if (nameInput) nameInput.focus();
+      return;
+    }
+    if (name.length > 12) {
+      if (err) err.textContent = '名称不能超过 12 个字符';
+      if (nameInput) nameInput.focus();
+      return;
+    }
+    if (!rank || rank < 1 || rank > 9) {
+      if (err) err.textContent = '请选择有效段位';
+      return;
+    }
+
+    botEditState.saving = true;
+    if (err) err.textContent = '';
+    if (btn) { btn.disabled = true; btn.textContent = '保存中...'; }
+
+    try {
+      if (botEditState.onSave) {
+        await botEditState.onSave(name, rank);
+      }
+      closeBotEditModal();
+    } catch (e) {
+      if (err) err.textContent = (e && e.message) ? e.message : '保存失败，请重试';
+      if (botEditState) botEditState.saving = false;
+      if (btn) { btn.disabled = false; btn.textContent = '保存修改'; }
+    }
+  }
+
+  window.openBotEditModal = openBotEditModal;
+  window.closeBotEditModal = closeBotEditModal;
+  window.selectBotEditRank = selectBotEditRank;
+  window.saveBotEditModal = saveBotEditModal;
+
   window.RoomTactics = {
     BOT_UID_PREFIX: BOT_UID_PREFIX,
     POOL_OPTIONS: POOL_OPTIONS,
@@ -461,6 +589,9 @@
     MAP_SVG: MAP_SVG,
     BAN_SVG: BAN_SVG,
     BOT_SVG: BOT_SVG,
+    EDIT_SVG: EDIT_SVG,
+    openBotEditModal: openBotEditModal,
+    closeBotEditModal: closeBotEditModal,
     esc: esc,
     isBotUserId: isBotUserId,
     isBotPlayer: isBotPlayer,
