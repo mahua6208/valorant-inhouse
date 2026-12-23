@@ -1,6 +1,6 @@
 # VALORANT 战术工具集 · 项目上下文
 
-> **版本**: V4.7.0
+> **版本**: V4.7.1
 > **作者**: zer0
 > **面向用户**: 云南瓦搭群
 > **仓库**: https://github.com/yijiuzero/valorant-civil-war
@@ -259,6 +259,7 @@ start index.html
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
+| V4.7.1 | 2026-12-23 | 内容与交互优化（+0.0.1）：① 内战挑战规则库精简 23 条（52→29 条）；② 内鬼模式秘密任务库精简 8 项（12→4 项：保留经济破坏者/静默之影/佛系玩家/慈善家），同步更新 Supabase `lobby_start_spy` 任务池至 `0..3` 与前端取模兜底；③ 新增「规则与任务库」点击弹窗查看功能（内战挑战点击「规则库 29 条」或内鬼模式点击「秘密任务库 4 项」均可打开，支持双 Tab 切换浏览全部规则与任务、高亮当前抽中项）。缓存参数 styles44→45、app-data17→18、spy-mode42→43、app44→45 |
 | V4.7.0 | 2026-12-23 | 需求（+0.1.0）：内战分队与内鬼模式全量接入「随机地图（含 Ban 图）」、「个人按类别/整队 5 人标准位置组合随机特工（1一突+1二突+1先锋+1控场者+1哨卫，同队去重，全员实时同步）」与「一键添加模拟假人（永久保留，支持补满 10 人/+1/一键清除）」，内鬼大厅同步支持一键随机/段位平衡分队。新增共享模块 `room-tactics.js` 与迁移脚本 `migrate-tactics-bots.sql`（含 `teamsplit_add_bots`/`teamsplit_clear_bots`/`lobby_add_bots`/`lobby_clear_bots`/`lobby_auto_assign_teams`/`room_update_tactics` 原子 RPC，并增强 `lobby_remove_player` 转移房主时跳过假人）。缓存参数 styles43→44、app-data16→17、room-tactics1、teamsplit42→43、spy-mode41→42、app43→44 |
 | V4.2.19 | 2026-07-24 | 并发安全修复（+0.0.1）：内鬼 Lobby read-modify-write 竞态修复。新增 6 个 Postgres 原子函数（lobby_add_player/remove/set_team/start_spy/reveal/reset），前端改用 RPC + FOR UPDATE 行级锁，消除并发数据丢失。lobby_remove_player 内置房主转移逻辑。players 表加 (room_code, user_id) 唯一约束。需到 Supabase 重新执行 init-spy-db.sql |
 | V4.2.18 | 2026-07-23 | Bug修复（+0.0.1）：内鬼模式分队/开始/揭晓/重开全部失效的**真凶定位与修复**。根因在 init-spy-db.sql 的 rooms 表触发器 `trg_spy_room_update`（`check_spy_room_update` 函数）：第69行 `uid text := auth.uid()`，随后 `OLD.host_user_id = uid` 拿 UUID 列 `host_user_id` 与 text 变量做 `=` 比较，Postgres 抛 `operator does not exist: uuid = text`。该触发器是 BEFORE UPDATE 且仅 UPDATE 触发→建房间(INSERT)正常、但任何 UPDATE（分队 updatePlayerTeam、开始 startLobbySpy、桥接分配 assignSpies、揭晓、重开）全被杀→行未变→无 Realtime 事件→UI 假死（这也解释了 V4.2.17 只补 window 暴露无效）。修复：① 触发器第69行改为 `OLD.host_user_id::text = uid`（UUID 列转 text 比较）；② 前端 spy-mode.js 给 updatePlayerTeam/startLobbySpy/lobbyRevealSpies/resetLobbySpy 加乐观重渲染（update 成功后本地 renderSpyLobby，不再唯 Realtime 回推），updatePlayerTeam 补 try/catch 提示。需到 Supabase 重新执行 init-spy-db.sql 让触发器生效。缓存参数 spy-mode17→18 |

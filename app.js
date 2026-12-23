@@ -609,8 +609,109 @@ function spinChallenge() {
 function updateChallengeCount() {
   const e = document.getElementById('challengeCount');
   if (e) e.textContent = challengeHistory.length > 0 ? `已抽取 ${challengeHistory.length} 次` : '尚未抽取';
-  const poolEl = document.getElementById('challengePoolCount');
-  if (poolEl) poolEl.textContent = `规则库 ${challengeRules.length} 条`;
+  const poolTextEl = document.getElementById('challengePoolCountText');
+  if (poolTextEl) {
+    poolTextEl.textContent = `规则库 ${challengeRules.length} 条`;
+  } else {
+    const poolEl = document.getElementById('challengePoolCount');
+    if (poolEl) poolEl.textContent = `规则库 ${challengeRules.length} 条`;
+  }
+}
+
+// ---------- 规则与任务库弹窗 ----------
+let ruleLibActiveTab = 'challenge';
+
+function escHtml(str) {
+  return String(str == null ? '' : str).replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function openRuleLibraryModal(tab) {
+  const ov = document.getElementById('ruleLibraryOverlay');
+  if (!ov) return;
+  const cCount = document.getElementById('ruleTabChallengeCount');
+  const sCount = document.getElementById('ruleTabSpyCount');
+  if (cCount) cCount.textContent = String((window.challengeRules || challengeRules || []).length);
+  if (sCount) sCount.textContent = String((window.spyTasks || spyTasks || []).length);
+  ov.style.display = 'flex';
+  document.body.classList.add('modal-open');
+  switchRuleLibraryTab(tab === 'spy' ? 'spy' : 'challenge');
+}
+
+function closeRuleLibraryModal() {
+  const ov = document.getElementById('ruleLibraryOverlay');
+  if (ov) ov.style.display = 'none';
+  document.body.classList.remove('modal-open');
+}
+
+function switchRuleLibraryTab(tab) {
+  ruleLibActiveTab = tab === 'spy' ? 'spy' : 'challenge';
+  const tabC = document.getElementById('tabRuleChallenge');
+  const tabS = document.getElementById('tabRuleSpy');
+  if (tabC) {
+    tabC.classList.toggle('active', ruleLibActiveTab === 'challenge');
+    tabC.setAttribute('aria-selected', String(ruleLibActiveTab === 'challenge'));
+  }
+  if (tabS) {
+    tabS.classList.toggle('active', ruleLibActiveTab === 'spy');
+    tabS.setAttribute('aria-selected', String(ruleLibActiveTab === 'spy'));
+  }
+  renderRuleLibraryBody();
+}
+
+function renderRuleLibraryBody() {
+  const body = document.getElementById('ruleLibBody');
+  const kicker = document.getElementById('ruleLibKicker');
+  const title = document.getElementById('ruleLibTitle');
+  const sub = document.getElementById('ruleLibSub');
+  if (!body) return;
+
+  if (ruleLibActiveTab === 'challenge') {
+    const rules = window.challengeRules || challengeRules || [];
+    const currentId = challengeHistory.length > 0 ? challengeHistory[0].id : null;
+    if (kicker) kicker.textContent = 'RANDOM CHALLENGE // TACTICAL PROTOCOL';
+    if (title) title.textContent = '内战挑战规则库';
+    if (sub) sub.textContent = `抽取全员或单局特殊限制规则，共 ${rules.length} 条（编号 #01 - #${String(rules.length).padStart(2, '0')}）`;
+
+    body.innerHTML =
+      `<div class="rule-lib-challenge-grid">` +
+      rules.map((rule, idx) => {
+        const num = String(idx + 1).padStart(2, '0');
+        const isCurrent = currentId === (idx + 1);
+        return (
+          `<div class="rule-lib-item${isCurrent ? ' is-current' : ''}">` +
+            `<span class="rule-lib-idx" translate="no">${num}</span>` +
+            `<span class="rule-lib-text">${escHtml(rule)}</span>` +
+            (isCurrent ? `<span class="rule-lib-current-tag">当前抽中</span>` : '') +
+          `</div>`
+        );
+      }).join('') +
+      `</div>`;
+  } else {
+    const tasks = window.spyTasks || spyTasks || [];
+    if (kicker) kicker.textContent = 'CLASSIFIED // COVERT OPERATION';
+    if (title) title.textContent = '内鬼模式秘密任务库';
+    if (sub) sub.textContent = `隐藏身份并完成机密破坏指令，赛后由房主统一解密揭晓，共 ${tasks.length} 项`;
+
+    body.innerHTML =
+      `<div class="rule-lib-spy-grid">` +
+      tasks.map((t, idx) => {
+        const num = String(idx + 1).padStart(2, '0');
+        return (
+          `<div class="rule-lib-spy-card">` +
+            `<span class="rule-lib-spy-wm" aria-hidden="true" translate="no">${num}</span>` +
+            `<div class="rule-lib-spy-head">` +
+              `<span class="rule-lib-directive" translate="no">DIRECTIVE #${num}</span>` +
+              `<span class="rule-lib-spy-name">${escHtml(t.title)}</span>` +
+            `</div>` +
+            `<p class="rule-lib-spy-desc">${escHtml(t.desc)}</p>` +
+          `</div>`
+        );
+      }).join('') +
+      `</div>`;
+  }
+  body.scrollTop = 0;
 }
 
 function showChallengeHistory() {
@@ -760,6 +861,10 @@ async function init() {
         if (rov && rov.style.display !== 'none') {
           rov.style.display = 'none';
         }
+        const rlov = document.getElementById('ruleLibraryOverlay');
+        if (rlov && rlov.style.display !== 'none') {
+          closeRuleLibraryModal();
+        }
         hideToast();
       }
     });
@@ -784,4 +889,7 @@ async function init() {
 }
 
 window.closeNavDrawer = closeNavDrawer;
+window.openRuleLibraryModal = openRuleLibraryModal;
+window.closeRuleLibraryModal = closeRuleLibraryModal;
+window.switchRuleLibraryTab = switchRuleLibraryTab;
 init();

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://media.valorant-api.com">
 
-<title>无畏契约 · 战术工具集 · V4.7.0</title>
+<title>无畏契约 · 战术工具集 · V4.7.1</title>
 
 <!-- 首屏同步主题：默认深色电竞风，遵循用户手动切换记录 -->
 <script>
@@ -40,7 +40,7 @@
   html.theme-light { background: #ECE8E1; color: #0F1923; }
   body { min-height: 100vh; overflow-x: hidden; font-family: 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 </style>
-<link rel="stylesheet" href="styles.css?v=44">
+<link rel="stylesheet" href="styles.css?v=45">
 </head>
 <body>
 <a href="#mainArea" class="skip-link">跳转到主内容</a>
@@ -181,7 +181,7 @@
     </li>
   </ul>
   <div class="drawer-footer">
-    <span class="drawer-ver">BUILD V4.7.0</span>
+    <span class="drawer-ver">BUILD V4.7.1</span>
     <a class="drawer-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
   </div>
 </aside>
@@ -290,7 +290,7 @@
           <div class="fc-content">
             <span class="fc-num">03</span>
             <h3 class="fc-title">内战挑战</h3>
-            <p class="fc-desc">52 条随机抽取挑战规则</p>
+            <p class="fc-desc">29 条随机抽取挑战规则</p>
           </div>
         </article>
       </div>
@@ -504,7 +504,13 @@
 
         <div class="machine-footer">
           <div class="machine-meta-info">
-            <span class="machine-pool-info" id="challengePoolCount">规则库 52 条</span>
+            <button type="button" class="machine-pool-info machine-pool-btn" id="challengePoolCount" onclick="openRuleLibraryModal('challenge')" aria-haspopup="dialog" title="点击查看全部挑战规则与内鬼秘密任务">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true">
+                <path d="M2.5 4h11M2.5 8h11M2.5 12h7.5"/>
+              </svg>
+              <span id="challengePoolCountText">规则库 29 条</span>
+              <span class="pool-btn-hint">查看</span>
+            </button>
             <span class="challenge-count" id="challengeCount"></span>
           </div>
           <div class="machine-controls">
@@ -676,7 +682,15 @@
             <h3 class="teamsplit-panel-title">内鬼模式 · 机密行动</h3>
             <p class="teamsplit-panel-sub" id="spyInitHint">每队将秘密指定一名内鬼，目标是隐藏身份并让己方队伍落败。</p>
           </div>
-          <button type="button" class="btn-tac-sm" onclick="closeSpyMode()">返回分队结果</button>
+          <div class="spy-head-actions">
+            <button type="button" class="btn-tac-sm rule-lib-entry-btn" onclick="openRuleLibraryModal('spy')" aria-haspopup="dialog" title="查看内鬼秘密任务库">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true">
+                <path d="M2.5 4h11M2.5 8h11M2.5 12h7.5"/>
+              </svg>
+              <span class="js-spy-pool-label">任务库 4 项</span>
+            </button>
+            <button type="button" class="btn-tac-sm" onclick="closeSpyMode()">返回分队结果</button>
+          </div>
         </div>
 
         <div id="spyBridgeTacticsBox" class="rt-section-gap"></div>
@@ -782,6 +796,14 @@
         <h2 class="page-title">内鬼模式</h2>
         <p class="page-sub">创建或加入加密行动房间，全员独立接收任务，内鬼身份由服务端严格隔离。</p>
       </div>
+      <div class="page-head-actions">
+        <button type="button" class="btn-tac-sm rule-lib-entry-btn" id="spyTaskPoolBtn" onclick="openRuleLibraryModal('spy')" aria-haspopup="dialog" title="点击查看全部内鬼秘密任务与内战挑战规则">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true">
+            <path d="M2.5 4h11M2.5 8h11M2.5 12h7.5"/>
+          </svg>
+          <span class="js-spy-pool-label">秘密任务库 4 项</span>
+        </button>
+      </div>
     </div>
 
     <!-- 入口选择 -->
@@ -842,7 +864,7 @@
     <div class="footer-left">
       <span class="footer-brand">VALORANT INHOUSE TACTICAL TOOLKIT</span>
       <span class="footer-sep">/</span>
-      <span class="footer-ver">V4.7.0</span>
+      <span class="footer-ver">V4.7.1</span>
     </div>
     <div class="footer-right">
       <a class="sidebar-feedback-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
@@ -921,11 +943,40 @@
   </div>
 </div>
 
-<script src="app-data.js?v=17"></script>
+<!-- ===== 规则与任务库弹窗 ===== -->
+<div class="auth-overlay rule-lib-overlay" id="ruleLibraryOverlay" role="dialog" aria-modal="true" aria-labelledby="ruleLibTitle" style="display:none;" onclick="if(event.target===this)closeRuleLibraryModal()">
+  <div class="rule-lib-card">
+    <div class="rule-lib-header">
+      <div class="rule-lib-title-group">
+        <div class="rule-lib-kicker" id="ruleLibKicker" translate="no">RANDOM CHALLENGE // TACTICAL PROTOCOL</div>
+        <h3 class="rule-lib-title" id="ruleLibTitle">规则与任务库</h3>
+        <p class="rule-lib-sub" id="ruleLibSub">查看全部内战挑战规则与内鬼模式秘密任务</p>
+      </div>
+      <button type="button" class="auth-close rule-lib-close" onclick="closeRuleLibraryModal()" aria-label="关闭规则与任务库">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 4l10 10M14 4L4 14"/></svg>
+      </button>
+    </div>
+
+    <div class="rule-lib-tabs" role="tablist" aria-label="切换查看规则或任务库">
+      <button type="button" class="rule-lib-tab active" role="tab" id="tabRuleChallenge" data-tab="challenge" aria-selected="true" onclick="switchRuleLibraryTab('challenge')">
+        <span>内战挑战规则</span>
+        <span class="rule-lib-badge" id="ruleTabChallengeCount">29</span>
+      </button>
+      <button type="button" class="rule-lib-tab" role="tab" id="tabRuleSpy" data-tab="spy" aria-selected="false" onclick="switchRuleLibraryTab('spy')">
+        <span>内鬼秘密任务</span>
+        <span class="rule-lib-badge" id="ruleTabSpyCount">4</span>
+      </button>
+    </div>
+
+    <div class="rule-lib-body" id="ruleLibBody"></div>
+  </div>
+</div>
+
+<script src="app-data.js?v=18"></script>
 <script src="room-tactics.js?v=1"></script>
 <script type="module" src="auth.js?v=41"></script>
 <script type="module" src="teamsplit.js?v=43"></script>
-<script type="module" src="spy-mode.js?v=42"></script>
-<script defer src="app.js?v=44"></script>
+<script type="module" src="spy-mode.js?v=43"></script>
+<script defer src="app.js?v=45"></script>
 </body>
 </html>

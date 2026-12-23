@@ -340,12 +340,12 @@ BEGIN
         team_a_spy_name = EXCLUDED.team_a_spy_name, team_b_spy_name = EXCLUDED.team_b_spy_name,
         updated_at = now();
 
-  -- 任务按 name 为键（保持与前端现有结构兼容，避免大改前端）
+  -- 任务按 name 为键（保持与前端现有结构兼容，避免大改前端；共 4 项秘密任务）
   v_tasks := '{}'::jsonb;
   v_total := jsonb_array_length(v_state->'players');
   FOR i IN 0..v_total-1 LOOP
     v_player := v_state->'players'->i;
-    v_tasks := jsonb_set(v_tasks, ARRAY[v_player->>'name'], to_jsonb(i % 12));
+    v_tasks := jsonb_set(v_tasks, ARRAY[v_player->>'name'], to_jsonb(i % 4));
   END LOOP;
 
   v_state := jsonb_set(v_state, '{phase}', '"playing"');

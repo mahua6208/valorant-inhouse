@@ -18,6 +18,15 @@ function esc(str) {
   });
 }
 
+// 安全读取内鬼任务（兼容历史房间任务索引，避免任务池缩减后下标越界）
+function getSpyTask(idx) {
+  var list = window.spyTasks || [];
+  if (idx == null || !list.length) return null;
+  var n = Number(idx);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return list[Math.floor(n) % list.length] || null;
+}
+
 // ========== Teamsplit 桥接 ==========
 let spyRoomCode = null, spyUserId = null, spyPlayerId = null, spyHostUserId = null;
 let spyTeamA = [], spyTeamB = [], spyState = null, spyChannel = null;
@@ -329,7 +338,7 @@ function renderSpyPlaying() {
     // 用本地 user_id 再查一次兜底；spyUserId 与 auth.uid() 同空间。
     var taskIdx = (myIdentity && myIdentity.task != null) ? myIdentity.task
                 : spyState.tasks[String(spyUserId)];
-    var task = window.spyTasks[taskIdx];
+    var task = getSpyTask(taskIdx);
     if (task) {
       var ti = document.getElementById('spyTaskIcon'), tt = document.getElementById('spyTaskTitle'), td = document.getElementById('spyTaskDesc');
       if (ti) ti.textContent = task.icon; if (tt) tt.textContent = task.title; if (td) td.textContent = task.desc;
@@ -371,8 +380,8 @@ function renderSpyRevealed() {
   var aName = document.getElementById('revealSpyA'), bName = document.getElementById('revealSpyB');
   if (aName) aName.textContent = spyA ? spyA.name : '未知';
   if (bName) bName.textContent = spyB ? spyB.name : '未知';
-  var taskA = window.spyTasks[spyState.tasks[String(spyState.team_a_spy_id)]];
-  var taskB = window.spyTasks[spyState.tasks[String(spyState.team_b_spy_id)]];
+  var taskA = getSpyTask(spyState.tasks && spyState.tasks[String(spyState.team_a_spy_id)]);
+  var taskB = getSpyTask(spyState.tasks && spyState.tasks[String(spyState.team_b_spy_id)]);
   var at = document.getElementById('revealTaskA'), bt = document.getElementById('revealTaskB');
   if (at && taskA) at.textContent = taskA.title + '：' + taskA.desc;
   if (bt && taskB) bt.textContent = taskB.title + '：' + taskB.desc;
@@ -799,9 +808,11 @@ function renderLobbyGameView() {
 
   if (lobbyState.phase === 'revealed') {
     var taskA = lobbyState.tasks && lobbyState.tasks[lobbyState.team_a_spy_name];
-    var taskAD = (taskA != null && window.spyTasks[taskA]) ? esc(window.spyTasks[taskA].title) : '-';
+    var taskAObj = getSpyTask(taskA);
+    var taskAD = taskAObj ? esc(taskAObj.title) : '-';
     var taskB = lobbyState.tasks && lobbyState.tasks[lobbyState.team_b_spy_name];
-    var taskBD = (taskB != null && window.spyTasks[taskB]) ? esc(window.spyTasks[taskB].title) : '-';
+    var taskBObj = getSpyTask(taskB);
+    var taskBD = taskBObj ? esc(taskBObj.title) : '-';
     var spyAUid = findUidByName(lobbyState.team_a_spy_name);
     var spyBUid = findUidByName(lobbyState.team_b_spy_name);
     var mapBannerRevealed = (RT && tactics.map)
@@ -811,7 +822,8 @@ function renderLobbyGameView() {
     var allTaskRows = (lobbyState.players || []).map(function(p, idx) {
       var isSpyP = (p.name === lobbyState.team_a_spy_name || p.name === lobbyState.team_b_spy_name);
       var tIdx = lobbyState.tasks && lobbyState.tasks[p.name];
-      var tInfo = (tIdx != null && window.spyTasks[tIdx]) ? esc(window.spyTasks[tIdx].title) : '-';
+      var tObj = getSpyTask(tIdx);
+      var tInfo = tObj ? esc(tObj.title) : '-';
       var dotCls = p.team === 'A' ? 'dot-a' : 'dot-b';
       var botTag = (RT && RT.isBotPlayer(p)) ? ' <span class="rt-bot-badge" translate="no">BOT</span>' : '';
       return '<div class="spy-reveal-row' + (isSpyP ? ' spy-revealed-spy spy-row-reveal' : ' spy-row-reveal') + '" style="animation-delay:' + (idx * 0.08 + 0.25) + 's;">' +
@@ -948,7 +960,7 @@ function renderLobbyGameView() {
           '<div class="spy-dossier-role-title is-danger">你是本队隐藏内鬼</div>' +
           '<div class="spy-team-label ' + teamClass + '" style="display:inline-block;padding:4px 14px;font-size:13px;margin-bottom:14px;">' + teamLabel + '</div>' +
           (function() {
-            var t = (myTaskIdx != null && window.spyTasks[myTaskIdx]) ? window.spyTasks[myTaskIdx] : null;
+            var t = getSpyTask(myTaskIdx);
             return t ? '<div class="spy-task-card"><div class="spy-task-label">SECRET DIRECTIVE</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div></div>' : '';
           })() +
           '<p class="spy-warning">注意隐蔽：完成任务的同时避免暴露身份，赛后由房主统一揭晓。</p>' +
@@ -958,7 +970,7 @@ function renderLobbyGameView() {
           '<div class="spy-dossier-role-title">你是普通阵营队员</div>' +
           '<div class="spy-team-label ' + teamClass + '" style="display:inline-block;padding:4px 14px;font-size:13px;margin-bottom:14px;">' + teamLabel + '</div>' +
           (function() {
-            var t = (myTaskIdx != null && window.spyTasks[myTaskIdx]) ? window.spyTasks[myTaskIdx] : null;
+            var t = getSpyTask(myTaskIdx);
             return t ? '<div class="spy-task-card"><div class="spy-task-label">FIELD CHALLENGE</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div></div>' : '';
           })() +
           '<p class="spy-hint">你的核心目标是带领队伍赢得胜利，同时提防队内潜伏的内鬼。</p></div>') +
