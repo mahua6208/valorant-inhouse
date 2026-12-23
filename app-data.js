@@ -76,11 +76,26 @@ const challengeRules = [
   '击杀后必须立刻换弹','所有人中路集合1V1无规则'
 ];
 
+const spyTaskRuleNote = '上下半场均从第 3 回合开始计算（第 1、2 回合不计入）';
+
 const spyTasks = [
-  { title:'经济破坏者', desc:'本局至少一次：买满技能+枪然后全部丢弃，浪费 ≥2000 经济', icon:'💸' },
-  { title:'静默之影', desc:'选一个回合：完全不使用语音/文字报点，当哑巴', icon:'🤫' },
-  { title:'佛系玩家', desc:'选一个回合：不使用任何技能（包括大招）', icon:'🧘' },
-  { title:'慈善家', desc:'给对方送一把好枪（把主力枪扔到对方可见区域）', icon:'🎁' },
+  { id: 1,  title: '任务 #01', scope: '本局至少一次', desc: '本局至少一次：买满技能与主力枪后全部丢弃，浪费 ≥2000 经济' },
+  { id: 2,  title: '任务 #02', scope: '选一个回合',   desc: '选一个回合：全程不使用语音或文字报点，保持静默' },
+  { id: 3,  title: '任务 #03', scope: '选一个回合',   desc: '选一个回合：全程不使用任何技能（含大招）' },
+  { id: 4,  title: '任务 #04', scope: '本局至少一次', desc: '本局至少一次：给对方送一把主力枪（扔到对方可见区域）' },
+  { id: 5,  title: '任务 #05', scope: '一整局',       desc: '一整局：枪械只能使用手枪，不得购买或拾取长枪' },
+  { id: 6,  title: '任务 #06', scope: '一整局',       desc: '一整局：只能使用飞将（经济不足时仅可用默认标配，不得买/捡其他枪械）' },
+  { id: 7,  title: '任务 #07', scope: '一整局',       desc: '一整局：所有对枪必须开镜射击，禁止腰射（需使用可开镜枪械）' },
+  { id: 8,  title: '任务 #08', scope: '一整局',       desc: '一整局：开枪时必须保持移动跑打，禁止急停站定射击' },
+  { id: 9,  title: '任务 #09', scope: '一整局',       desc: '一整局：将游戏灵敏度调为平时的 1/4（四分之一）' },
+  { id: 10, title: '任务 #10', scope: '一整局',       desc: '一整局：枪械只能使用正义（经济不足时仅可用默认标配，不得买/捡其他枪械）' },
+  { id: 11, title: '任务 #11', scope: '一整局',       desc: '一整局：禁止使用静步，所有移动必须正常跑动' },
+  { id: 12, title: '任务 #12', scope: '一整局',       desc: '一整局：将游戏灵敏度调为平时的 4 倍' },
+  { id: 13, title: '任务 #13', scope: '一整局',       desc: '一整局：全程禁止购买任何护甲（轻甲/再生甲/重甲均不可起）' },
+  { id: 14, title: '任务 #14', scope: '一整局',       desc: '一整局：对枪只能退弹颗秒，禁止连发扫射' },
+  { id: 15, title: '任务 #15', scope: '一整局',       desc: '一整局：只能使用技能和默认标配，不得购买或拾取其他枪械' },
+  { id: 16, title: '任务 #16', scope: '一整局',       desc: '一整局：枪械只能使用霰弹枪（喷子），不得购买或拾取其他枪械' },
+  { id: 17, title: '任务 #17', scope: '一整局',       desc: '一整局：每次击杀敌人后必须立刻换弹，无论剩余弹药多少' },
 ];
 
 const spyPhases = ['assigning', 'playing', 'voting', 'revealed'];
@@ -88,6 +103,7 @@ window.maps = maps;
 window.agents = agents;
 window.challengeRules = challengeRules;
 window.spyTasks = spyTasks;
+window.spyTaskRuleNote = spyTaskRuleNote;
 
 // ===== Supabase 单例 =====
 // 同步缓存 Promise（而非结果），彻底消除多 module 并行 top-level await 时的竞态：

@@ -2637,6 +2637,16 @@ body.drawer-open .mobile-drawer {
 .spy-task-label { font-family: var(--font-tech); font-size: 11.5px; font-weight: 700; letter-spacing: 2px; color: var(--accent-text); margin-bottom: 6px; }
 .spy-task-title { font-size: 20px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px; }
 .spy-task-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+.spy-task-timing {
+  margin-top: 10px;
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-text);
+  line-height: 1.45;
+}
 .spy-warning {
   font-size: 13px;
   font-weight: 600;
@@ -2664,11 +2674,11 @@ body.drawer-open .mobile-drawer {
 .spy-all-tasks-wrap { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-subtle); text-align: left; }
 .spy-all-tasks-head { font-size: 14px; font-weight: 800; color: var(--text-primary); margin-bottom: 10px; }
 .spy-reveal-all-tasks { display: flex; flex-direction: column; gap: 6px; }
-.spy-reveal-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--bg-deep); border: 1px solid var(--border-subtle); font-size: 13.5px; }
+.spy-reveal-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 12px; background: var(--bg-deep); border: 1px solid var(--border-subtle); font-size: 13.5px; }
 .spy-reveal-row.spy-revealed-spy { border-color: var(--accent); background: var(--accent-soft); }
-.spy-reveal-row-name { font-weight: 700; color: var(--text-primary); min-width: 90px; }
+.spy-reveal-row-name { font-weight: 700; color: var(--text-primary); min-width: 90px; flex-shrink: 0; }
 .spy-role-pill { font-size: 11px; padding: 1px 6px; background: var(--accent-btn); color: #FFF; font-weight: 700; margin-left: 4px; }
-.spy-reveal-row-task { color: var(--text-secondary); margin-left: auto; }
+.spy-reveal-row-task { color: var(--text-secondary); margin-left: auto; flex: 1 1 240px; text-align: right; line-height: 1.5; word-break: break-word; }
 .spy-reveal-agent { margin: 6px 0 8px; display: flex; justify-content: center; }
 
 /* ==========================================================================
@@ -3531,6 +3541,62 @@ body.modal-open { overflow: hidden; }
   color: #FFFFFF;
   flex-shrink: 0;
 }
+.rule-lib-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-left: 3px solid var(--accent);
+}
+.rule-lib-notice-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  background: var(--accent);
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+.rule-lib-notice-text {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+.rule-lib-spy-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.rule-lib-spy-item {
+  align-items: flex-start;
+  padding: 12px 14px;
+}
+.rule-lib-spy-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.rule-lib-scope {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  background: var(--cyan-soft);
+  border: 1px solid rgba(0, 229, 192, 0.35);
+  color: var(--tactical-cyan);
+  line-height: 1.5;
+}
+.rule-lib-scope.is-fullgame {
+  background: rgba(232, 166, 64, 0.14);
+  border-color: rgba(232, 166, 64, 0.42);
+  color: var(--amber);
+}
 .rule-lib-spy-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3694,7 +3760,9 @@ body.modal-open { overflow: hidden; }
   .rule-lib-tab { flex: 1; justify-content: center; padding: 0 10px; font-size: 13px; height: 42px; }
   .rule-lib-body { padding: 14px 16px 18px; }
   .rule-lib-challenge-grid,
+  .rule-lib-spy-list,
   .rule-lib-spy-grid { grid-template-columns: 1fr; }
+  .spy-reveal-row-task { text-align: left; margin-left: 0; flex-basis: 100%; }
 
   .teamsplit-panel { padding: 18px 14px; }
   .ts-action-card { padding: 20px 16px; }

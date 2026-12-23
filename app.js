@@ -690,22 +690,32 @@ function renderRuleLibraryBody() {
       `</div>`;
   } else {
     const tasks = window.spyTasks || spyTasks || [];
+    const ruleNote = window.spyTaskRuleNote || '上下半场均从第 3 回合开始计算（第 1、2 回合不计入）';
     if (kicker) kicker.textContent = 'CLASSIFIED // COVERT OPERATION';
     if (title) title.textContent = '内鬼模式秘密任务库';
-    if (sub) sub.textContent = `隐藏身份并完成机密破坏指令，赛后由房主统一解密揭晓，共 ${tasks.length} 项`;
+    if (sub) sub.textContent = `隐藏身份并完成对应序号任务，赛后由房主统一解密揭晓，共 ${tasks.length} 项（编号 #01 - #${String(tasks.length).padStart(2, '0')}）`;
 
     body.innerHTML =
-      `<div class="rule-lib-spy-grid">` +
+      `<div class="rule-lib-notice">` +
+        `<span class="rule-lib-notice-tag">生效规则</span>` +
+        `<span class="rule-lib-notice-text">${escHtml(ruleNote)}</span>` +
+      `</div>` +
+      `<div class="rule-lib-spy-list">` +
       tasks.map((t, idx) => {
-        const num = String(idx + 1).padStart(2, '0');
+        const num = String(t.id != null ? t.id : idx + 1).padStart(2, '0');
+        const scope = t.scope || '';
+        const rawDesc = String(t.desc || '');
+        const cleanDesc = scope && rawDesc.startsWith(scope + '：')
+          ? rawDesc.slice(scope.length + 1)
+          : rawDesc;
+        const scopeCls = scope === '一整局' ? ' is-fullgame' : '';
         return (
-          `<div class="rule-lib-spy-card">` +
-            `<span class="rule-lib-spy-wm" aria-hidden="true" translate="no">${num}</span>` +
-            `<div class="rule-lib-spy-head">` +
-              `<span class="rule-lib-directive" translate="no">DIRECTIVE #${num}</span>` +
-              `<span class="rule-lib-spy-name">${escHtml(t.title)}</span>` +
+          `<div class="rule-lib-item rule-lib-spy-item">` +
+            `<span class="rule-lib-idx" translate="no">${num}</span>` +
+            `<div class="rule-lib-spy-content">` +
+              (scope ? `<span class="rule-lib-scope${scopeCls}">${escHtml(scope)}</span>` : '') +
+              `<span class="rule-lib-text">${escHtml(cleanDesc)}</span>` +
             `</div>` +
-            `<p class="rule-lib-spy-desc">${escHtml(t.desc)}</p>` +
           `</div>`
         );
       }).join('') +

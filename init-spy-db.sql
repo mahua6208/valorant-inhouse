@@ -360,7 +360,7 @@ BEGIN
   v_total := jsonb_array_length(v_state->'players');
   FOR i IN 0..v_total-1 LOOP
     v_player := v_state->'players'->i;
-    v_tasks := jsonb_set(v_tasks, ARRAY[v_player->>'name'], to_jsonb(i % 4));
+    v_tasks := jsonb_set(v_tasks, ARRAY[v_player->>'name'], to_jsonb(i % 17));
   END LOOP;
 
   v_state := jsonb_set(v_state, '{phase}', '"playing"');

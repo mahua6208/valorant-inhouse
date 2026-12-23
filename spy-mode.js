@@ -18,13 +18,32 @@ function esc(str) {
   });
 }
 
-// 安全读取内鬼任务（兼容历史房间任务索引，避免任务池缩减后下标越界）
+// 安全读取内鬼任务（兼容历史房间任务索引，避免任务池数量变更后下标越界）
 function getSpyTask(idx) {
   var list = window.spyTasks || [];
   if (idx == null || !list.length) return null;
   var n = Number(idx);
   if (!Number.isFinite(n) || n < 0) return null;
-  return list[Math.floor(n) % list.length] || null;
+  var safeIdx = Math.floor(n) % list.length;
+  var item = list[safeIdx];
+  if (!item) return null;
+  var num = item.id != null ? item.id : (safeIdx + 1);
+  return {
+    id: num,
+    numStr: String(num).padStart(2, '0'),
+    title: '任务 #' + String(num).padStart(2, '0'),
+    scope: item.scope || '',
+    desc: item.desc || ''
+  };
+}
+
+function getSpyRuleNote() {
+  return window.spyTaskRuleNote || '上下半场均从第 3 回合开始计算（第 1、2 回合不计入）';
+}
+
+function formatSpyTaskFull(task) {
+  if (!task) return '-';
+  return '#' + task.numStr + ' ' + task.desc;
 }
 
 // ========== Teamsplit 桥接 ==========
@@ -341,7 +360,7 @@ function renderSpyPlaying() {
     var task = getSpyTask(taskIdx);
     if (task) {
       var ti = document.getElementById('spyTaskIcon'), tt = document.getElementById('spyTaskTitle'), td = document.getElementById('spyTaskDesc');
-      if (ti) ti.textContent = task.icon; if (tt) tt.textContent = task.title; if (td) td.textContent = task.desc;
+      if (ti) ti.textContent = ''; if (tt) tt.textContent = task.title; if (td) td.textContent = task.desc;
     }
     document.querySelectorAll('#spyTeamAList .spy-team-member, #spyTeamBList .spy-team-member').forEach(function(el) {
       el.classList.toggle('spy-self', el.dataset.pid === String(spyPlayerId));
@@ -383,8 +402,8 @@ function renderSpyRevealed() {
   var taskA = getSpyTask(spyState.tasks && spyState.tasks[String(spyState.team_a_spy_id)]);
   var taskB = getSpyTask(spyState.tasks && spyState.tasks[String(spyState.team_b_spy_id)]);
   var at = document.getElementById('revealTaskA'), bt = document.getElementById('revealTaskB');
-  if (at && taskA) at.textContent = taskA.title + '：' + taskA.desc;
-  if (bt && taskB) bt.textContent = taskB.title + '：' + taskB.desc;
+  if (at && taskA) at.textContent = formatSpyTaskFull(taskA);
+  if (bt && taskB) bt.textContent = formatSpyTaskFull(taskB);
   // 触发动画
   var cols = document.querySelectorAll('.spy-reveal-col');
   cols.forEach(function(col) { col.classList.remove('reveal-animate'); void col.offsetWidth; col.classList.add('reveal-animate'); });
@@ -736,7 +755,7 @@ function renderSpyLobby() {
     el.innerHTML = codeHtml +
       '<div class="spy-setup-card spy-dossier-shell">' +
       '<div class="spy-setup-head"><span>行动大厅 · 已加入（' + players.length + ' / 10）</span></div>' +
-      '<div class="spy-sub-tip">群友登录后在「内鬼模式 → 输入房间码加入」接入当前行动房间；支持手动分配/拖拽或一键自动分队</div>' +
+      '<div class="spy-sub-tip">群友登录后在「内鬼模式 → 输入房间码加入」接入当前行动房间；所有内鬼任务均在' + esc(getSpyRuleNote()) + '</div>' +
       hostManageBar +
       mapBannerHtml +
       globalAgentsBar +
@@ -809,10 +828,10 @@ function renderLobbyGameView() {
   if (lobbyState.phase === 'revealed') {
     var taskA = lobbyState.tasks && lobbyState.tasks[lobbyState.team_a_spy_name];
     var taskAObj = getSpyTask(taskA);
-    var taskAD = taskAObj ? esc(taskAObj.title) : '-';
+    var taskAD = taskAObj ? esc(formatSpyTaskFull(taskAObj)) : '-';
     var taskB = lobbyState.tasks && lobbyState.tasks[lobbyState.team_b_spy_name];
     var taskBObj = getSpyTask(taskB);
-    var taskBD = taskBObj ? esc(taskBObj.title) : '-';
+    var taskBD = taskBObj ? esc(formatSpyTaskFull(taskBObj)) : '-';
     var spyAUid = findUidByName(lobbyState.team_a_spy_name);
     var spyBUid = findUidByName(lobbyState.team_b_spy_name);
     var mapBannerRevealed = (RT && tactics.map)
@@ -823,7 +842,7 @@ function renderLobbyGameView() {
       var isSpyP = (p.name === lobbyState.team_a_spy_name || p.name === lobbyState.team_b_spy_name);
       var tIdx = lobbyState.tasks && lobbyState.tasks[p.name];
       var tObj = getSpyTask(tIdx);
-      var tInfo = tObj ? esc(tObj.title) : '-';
+      var tInfo = tObj ? esc(formatSpyTaskFull(tObj)) : '-';
       var dotCls = p.team === 'A' ? 'dot-a' : 'dot-b';
       var botTag = (RT && RT.isBotPlayer(p)) ? ' <span class="rt-bot-badge" translate="no">BOT</span>' : '';
       return '<div class="spy-reveal-row' + (isSpyP ? ' spy-revealed-spy spy-row-reveal' : ' spy-row-reveal') + '" style="animation-delay:' + (idx * 0.08 + 0.25) + 's;">' +
@@ -961,7 +980,7 @@ function renderLobbyGameView() {
           '<div class="spy-team-label ' + teamClass + '" style="display:inline-block;padding:4px 14px;font-size:13px;margin-bottom:14px;">' + teamLabel + '</div>' +
           (function() {
             var t = getSpyTask(myTaskIdx);
-            return t ? '<div class="spy-task-card"><div class="spy-task-label">SECRET DIRECTIVE</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div></div>' : '';
+            return t ? '<div class="spy-task-card"><div class="spy-task-label">SECRET DIRECTIVE // 秘密任务</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div><div class="spy-task-timing">生效时机：' + esc(getSpyRuleNote()) + '</div></div>' : '';
           })() +
           '<p class="spy-warning">注意隐蔽：完成任务的同时避免暴露身份，赛后由房主统一揭晓。</p>' +
           '</div>'
@@ -971,7 +990,7 @@ function renderLobbyGameView() {
           '<div class="spy-team-label ' + teamClass + '" style="display:inline-block;padding:4px 14px;font-size:13px;margin-bottom:14px;">' + teamLabel + '</div>' +
           (function() {
             var t = getSpyTask(myTaskIdx);
-            return t ? '<div class="spy-task-card"><div class="spy-task-label">FIELD CHALLENGE</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div></div>' : '';
+            return t ? '<div class="spy-task-card"><div class="spy-task-label">FIELD CHALLENGE // 行动任务</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div><div class="spy-task-timing">生效时机：' + esc(getSpyRuleNote()) + '</div></div>' : '';
           })() +
           '<p class="spy-hint">你的核心目标是带领队伍赢得胜利，同时提防队内潜伏的内鬼。</p></div>') +
       myAgentStrip +

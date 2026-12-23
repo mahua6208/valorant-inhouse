@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://media.valorant-api.com">
 
-<title>无畏契约 · 战术工具集 · V4.7.1</title>
+<title>无畏契约 · 战术工具集 · V4.7.2</title>
 
 <!-- 首屏同步主题：默认深色电竞风，遵循用户手动切换记录 -->
 <script>
@@ -40,7 +40,7 @@
   html.theme-light { background: #ECE8E1; color: #0F1923; }
   body { min-height: 100vh; overflow-x: hidden; font-family: 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 </style>
-<link rel="stylesheet" href="styles.css?v=45">
+<link rel="stylesheet" href="styles.css?v=46">
 </head>
 <body>
 <a href="#mainArea" class="skip-link">跳转到主内容</a>
@@ -181,7 +181,7 @@
     </li>
   </ul>
   <div class="drawer-footer">
-    <span class="drawer-ver">BUILD V4.7.1</span>
+    <span class="drawer-ver">BUILD V4.7.2</span>
     <a class="drawer-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
   </div>
 </aside>
@@ -687,7 +687,7 @@
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true">
                 <path d="M2.5 4h11M2.5 8h11M2.5 12h7.5"/>
               </svg>
-              <span class="js-spy-pool-label">任务库 4 项</span>
+              <span class="js-spy-pool-label">任务库 17 项</span>
             </button>
             <button type="button" class="btn-tac-sm" onclick="closeSpyMode()">返回分队结果</button>
           </div>
@@ -754,6 +754,7 @@
                     <span class="spy-task-title" id="spyTaskTitle">-</span>
                   </div>
                   <div class="spy-task-desc" id="spyTaskDesc">-</div>
+                  <div class="spy-task-timing">生效时机：上下半场均从第 3 回合开始计算（第 1、2 回合不计入）</div>
                 </div>
                 <p class="spy-warning">注意隐蔽：请勿在语音或公屏提前泄露身份，赛后由房主统一解密。</p>
               </div>
@@ -794,14 +795,14 @@
       <div class="page-head-main">
         <div class="page-kicker spy-kicker">CLASSIFIED // COVERT OPERATION</div>
         <h2 class="page-title">内鬼模式</h2>
-        <p class="page-sub">创建或加入加密行动房间，全员独立接收任务，内鬼身份由服务端严格隔离。</p>
+        <p class="page-sub">创建或加入加密行动房间，全员独立接收秘密任务；所有内鬼任务均在上下半场第 3 回合起开始计算。</p>
       </div>
       <div class="page-head-actions">
         <button type="button" class="btn-tac-sm rule-lib-entry-btn" id="spyTaskPoolBtn" onclick="openRuleLibraryModal('spy')" aria-haspopup="dialog" title="点击查看全部内鬼秘密任务与内战挑战规则">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true">
             <path d="M2.5 4h11M2.5 8h11M2.5 12h7.5"/>
           </svg>
-          <span class="js-spy-pool-label">秘密任务库 4 项</span>
+          <span class="js-spy-pool-label">秘密任务库 17 项</span>
         </button>
       </div>
     </div>
@@ -864,7 +865,7 @@
     <div class="footer-left">
       <span class="footer-brand">VALORANT INHOUSE TACTICAL TOOLKIT</span>
       <span class="footer-sep">/</span>
-      <span class="footer-ver">V4.7.1</span>
+      <span class="footer-ver">V4.7.2</span>
     </div>
     <div class="footer-right">
       <a class="sidebar-feedback-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
@@ -964,7 +965,7 @@
       </button>
       <button type="button" class="rule-lib-tab" role="tab" id="tabRuleSpy" data-tab="spy" aria-selected="false" onclick="switchRuleLibraryTab('spy')">
         <span>内鬼秘密任务</span>
-        <span class="rule-lib-badge" id="ruleTabSpyCount">4</span>
+        <span class="rule-lib-badge" id="ruleTabSpyCount">17</span>
       </button>
     </div>
 
@@ -972,11 +973,11 @@
   </div>
 </div>
 
-<script src="app-data.js?v=18"></script>
+<script src="app-data.js?v=19"></script>
 <script src="room-tactics.js?v=1"></script>
 <script type="module" src="auth.js?v=41"></script>
 <script type="module" src="teamsplit.js?v=43"></script>
-<script type="module" src="spy-mode.js?v=43"></script>
-<script defer src="app.js?v=45"></script>
+<script type="module" src="spy-mode.js?v=44"></script>
+<script defer src="app.js?v=46"></script>
 </body>
 </html>
