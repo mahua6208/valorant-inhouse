@@ -632,11 +632,13 @@ function openRuleLibraryModal(tab) {
   if (!ov) return;
   const cCount = document.getElementById('ruleTabChallengeCount');
   const sCount = document.getElementById('ruleTabSpyCount');
+  const pCount = document.getElementById('ruleTabPenaltyCount');
   if (cCount) cCount.textContent = String((window.challengeRules || challengeRules || []).length);
   if (sCount) sCount.textContent = String((window.spyTasks || spyTasks || []).length);
+  if (pCount) pCount.textContent = String((window.spyPenalties || []).length);
   ov.style.display = 'flex';
   document.body.classList.add('modal-open');
-  switchRuleLibraryTab(tab === 'spy' ? 'spy' : 'challenge');
+  switchRuleLibraryTab(tab === 'spy' || tab === 'penalty' ? tab : 'challenge');
 }
 
 function closeRuleLibraryModal() {
@@ -646,17 +648,20 @@ function closeRuleLibraryModal() {
 }
 
 function switchRuleLibraryTab(tab) {
-  ruleLibActiveTab = tab === 'spy' ? 'spy' : 'challenge';
+  ruleLibActiveTab = (tab === 'spy' || tab === 'penalty') ? tab : 'challenge';
   const tabC = document.getElementById('tabRuleChallenge');
   const tabS = document.getElementById('tabRuleSpy');
-  if (tabC) {
-    tabC.classList.toggle('active', ruleLibActiveTab === 'challenge');
-    tabC.setAttribute('aria-selected', String(ruleLibActiveTab === 'challenge'));
-  }
-  if (tabS) {
-    tabS.classList.toggle('active', ruleLibActiveTab === 'spy');
-    tabS.setAttribute('aria-selected', String(ruleLibActiveTab === 'spy'));
-  }
+  const tabP = document.getElementById('tabRulePenalty');
+  [
+    [tabC, 'challenge'],
+    [tabS, 'spy'],
+    [tabP, 'penalty']
+  ].forEach(([el, key]) => {
+    if (!el) return;
+    const active = ruleLibActiveTab === key;
+    el.classList.toggle('active', active);
+    el.setAttribute('aria-selected', String(active));
+  });
   renderRuleLibraryBody();
 }
 
@@ -688,17 +693,32 @@ function renderRuleLibraryBody() {
         );
       }).join('') +
       `</div>`;
-  } else {
+  } else if (ruleLibActiveTab === 'spy') {
     const tasks = window.spyTasks || spyTasks || [];
+    const rulesObj = window.spyModeRules || {};
     const ruleNote = window.spyTaskRuleNote || '上下半场均从第 3 回合开始计算（第 1、2 回合不计入）';
     if (kicker) kicker.textContent = 'CLASSIFIED // COVERT OPERATION';
     if (title) title.textContent = '内鬼模式秘密任务库';
-    if (sub) sub.textContent = `隐藏身份并完成对应序号任务，赛后由房主统一解密揭晓，共 ${tasks.length} 项（编号 #01 - #${String(tasks.length).padStart(2, '0')}）`;
+    if (sub) sub.textContent = `隐藏身份并完成对应序号任务，共 ${tasks.length} 项（编号 #01 - #${String(tasks.length).padStart(2, '0')}）`;
 
     body.innerHTML =
-      `<div class="rule-lib-notice">` +
-        `<span class="rule-lib-notice-tag">生效规则</span>` +
-        `<span class="rule-lib-notice-text">${escHtml(ruleNote)}</span>` +
+      `<div class="rule-lib-protocol-grid">` +
+        `<div class="rule-lib-protocol-card">` +
+          `<span class="rule-lib-notice-tag">生效时机</span>` +
+          `<p>${escHtml(rulesObj.timing || ruleNote)}</p>` +
+        `</div>` +
+        `<div class="rule-lib-protocol-card">` +
+          `<span class="rule-lib-notice-tag is-ref">裁判席位</span>` +
+          `<p>${escHtml(rulesObj.referee || '独立内鬼房间支持 10 选手 + 1 裁判，裁判不抽内鬼、拥有上帝视角，负责开播与核验。')}</p>` +
+        `</div>` +
+        `<div class="rule-lib-protocol-card">` +
+          `<span class="rule-lib-notice-tag is-amber">延迟播报</span>` +
+          `<p>${escHtml(rulesObj.broadcast || '裁判确认某队内鬼完成任务后，延迟 1 回合在游戏内播报对应队伍与下回合处罚。')}</p>` +
+        `</div>` +
+        `<div class="rule-lib-protocol-card">` +
+          `<span class="rule-lib-notice-tag is-cyan">局内处罚</span>` +
+          `<p>${escHtml(rulesObj.penalty || '仅局内即时连坐处罚：播报后该队全员下一回合共同执行 1 条抽取的局内惩罚，赛后仅揭晓身份。')}</p>` +
+        `</div>` +
       `</div>` +
       `<div class="rule-lib-spy-list">` +
       tasks.map((t, idx) => {
@@ -716,6 +736,28 @@ function renderRuleLibraryBody() {
               (scope ? `<span class="rule-lib-scope${scopeCls}">${escHtml(scope)}</span>` : '') +
               `<span class="rule-lib-text">${escHtml(cleanDesc)}</span>` +
             `</div>` +
+          `</div>`
+        );
+      }).join('') +
+      `</div>`;
+  } else {
+    const penalties = window.spyPenalties || [];
+    if (kicker) kicker.textContent = 'IN-MATCH PENALTY // REFEREE BROADCAST';
+    if (title) title.textContent = '内鬼局内连坐处罚池';
+    if (sub) sub.textContent = `裁判确认某队内鬼完成任务并延迟 1 回合播报后，该队全员下一回合共同执行以下随机抽取的 1 条处罚（共 ${penalties.length} 条）`;
+
+    body.innerHTML =
+      `<div class="rule-lib-notice">` +
+        `<span class="rule-lib-notice-tag">执行说明</span>` +
+        `<span class="rule-lib-notice-text">为防止内鬼因不受罚而当场暴露，惩罚由受罚队伍<strong>全员（含内鬼）</strong>在裁判播报后的下一回合共同遵守；仅局内触发，赛后仅解密揭晓身份。</span>` +
+      `</div>` +
+      `<div class="rule-lib-challenge-grid">` +
+      penalties.map((pen, idx) => {
+        const num = String(idx + 1).padStart(2, '0');
+        return (
+          `<div class="rule-lib-item rule-lib-penalty-item">` +
+            `<span class="rule-lib-idx" translate="no">${num}</span>` +
+            `<span class="rule-lib-text">${escHtml(pen)}</span>` +
           `</div>`
         );
       }).join('') +

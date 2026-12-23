@@ -78,6 +78,32 @@ const challengeRules = [
 
 const spyTaskRuleNote = '上下半场均从第 3 回合开始计算（第 1、2 回合不计入）';
 
+const spyModeRules = {
+  timing: '上下半场均从第 3 回合开始计算（第 1、2 回合不计入）。',
+  referee: '独立内鬼房间支持 10 名选手 + 1 名裁判（共 11 人）；裁判不参与抽内鬼，开局锁定上帝视角，负责开播观战、核验任务完成度与游戏内播报。',
+  broadcast: '延迟 1 回合播报：裁判确认某队内鬼完成秘密任务后，延迟 1 个回合在游戏内播报对应队伍及下回合处罚，兼顾对抗节奏与防秒暴露内鬼。',
+  penalty: '仅局内即时连坐处罚：裁判播报后，该队全员（含内鬼，防暴露身份）下一回合共同执行 1 条抽取的局内惩罚；未完成则不触发惩罚，赛后仅揭晓身份。'
+};
+
+const spyPenalties = [
+  '全队枪械只能使用手枪（不得购买或拾取长枪）',
+  '全队禁止购买任何护甲（轻甲/再生甲/重甲均不可起）',
+  '全队禁止使用静步（Shift），全程正常跑动',
+  '全队只能使用技能和默认标配（不得买/捡其他枪械）',
+  '全队枪械只能使用霰弹枪（喷子）',
+  '全队枪械只能使用正义',
+  '全队主武器只能使用飞将',
+  '全队只能起两把主战枪（其余队员仅能用手枪）',
+  '全队开枪时必须保持移动跑打，禁止急停站定',
+  '全队所有对枪必须开镜射击，禁止腰射',
+  '全队禁止跳跃（整回合不能按跳）',
+  '全队看见敌人必须先喷漆后才能开枪',
+  '全队语音沟通只能三个字三个字地说话',
+  '全队语音沟通全程只能说 yes 或 no',
+  '全队每次击杀敌人后必须立刻换弹',
+  '全队禁止购买任何额外技能（仅可用免费基础技能与枪械）'
+];
+
 const spyTasks = [
   { id: 1,  title: '任务 #01', scope: '本局至少一次', desc: '本局至少一次：买满技能与主力枪后全部丢弃，浪费 ≥2000 经济' },
   { id: 2,  title: '任务 #02', scope: '整个回合',     desc: '整个回合：选一个回合，全程不使用语音或文字报点，保持静默' },
@@ -104,6 +130,8 @@ window.agents = agents;
 window.challengeRules = challengeRules;
 window.spyTasks = spyTasks;
 window.spyTaskRuleNote = spyTaskRuleNote;
+window.spyModeRules = spyModeRules;
+window.spyPenalties = spyPenalties;
 
 // ===== Supabase 单例 =====
 // 同步缓存 Promise（而非结果），彻底消除多 module 并行 top-level await 时的竞态：

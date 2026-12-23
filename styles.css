@@ -3560,6 +3560,463 @@ body.modal-open { overflow: hidden; }
   color: #FFFFFF;
   flex-shrink: 0;
 }
+.rule-lib-notice-tag.is-ref { background: #8B5CF6; }
+.rule-lib-notice-tag.is-amber { background: #C2780A; }
+.rule-lib-notice-tag.is-cyan { background: #0E8A72; }
+.rule-lib-protocol-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.rule-lib-protocol-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  border-top: 2px solid var(--accent);
+}
+.rule-lib-protocol-card p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+.rule-lib-penalty-item {
+  border-left-color: var(--amber);
+}
+.rule-lib-penalty-item .rule-lib-idx {
+  color: var(--amber);
+  background: rgba(232, 166, 64, 0.14);
+  border-color: rgba(232, 166, 64, 0.4);
+}
+
+/* 内鬼模式：入口规则速览、裁判席位、房主转让与裁判上帝视角控制台 */
+.spy-rules-brief {
+  margin-top: 22px;
+  padding: 22px 24px;
+}
+.spy-rules-brief-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.spy-rules-brief-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.spy-rules-brief-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.spy-rule-brief-item {
+  padding: 12px 14px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.spy-rule-brief-idx {
+  font-family: var(--font-tech);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: var(--accent-text);
+}
+.spy-rule-brief-item p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+.spy-rule-brief-item strong { color: var(--text-primary); }
+
+.spy-host-indicator {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.spy-host-indicator strong { color: var(--amber); }
+.spy-banner-meta {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-left: auto;
+}
+.spy-banner-meta strong { color: var(--text-primary); }
+
+.spy-host-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(232, 166, 64, 0.16);
+  border: 1px solid rgba(232, 166, 64, 0.48);
+  color: var(--amber);
+  margin-left: 4px;
+}
+.spy-ref-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(139, 92, 246, 0.5);
+  color: #A78BFA;
+  margin-left: 4px;
+}
+.theme-light .spy-ref-badge { color: #6D28D9; }
+.dot-ref { background: #8B5CF6; }
+
+.spy-team-btn-ref {
+  border-color: rgba(139, 92, 246, 0.45);
+  color: #A78BFA;
+}
+.theme-light .spy-team-btn-ref { color: #6D28D9; }
+.spy-team-btn-ref:hover,
+.spy-team-btn-ref.active {
+  background: #7C3AED;
+  border-color: #7C3AED;
+  color: #FFFFFF;
+}
+.spy-team-btn-host {
+  width: auto;
+  padding: 0 7px;
+  font-size: 11px;
+  border-color: rgba(232, 166, 64, 0.42);
+  color: var(--amber);
+}
+.spy-team-btn-host:hover {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #141005;
+}
+.spy-btn-transfer-ref {
+  border-color: rgba(232, 166, 64, 0.48) !important;
+  color: var(--amber) !important;
+}
+
+.spy-referee-zone {
+  margin-bottom: 14px;
+  border-color: rgba(139, 92, 246, 0.42) !important;
+  border-left: 3px solid #8B5CF6 !important;
+  background: rgba(139, 92, 246, 0.06);
+}
+.spy-referee-zone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.spy-drag-label-ref { margin-bottom: 0 !important; color: #A78BFA !important; }
+.theme-light .spy-drag-label-ref { color: #6D28D9 !important; }
+.spy-referee-zone-tip {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.spy-referee-empty {
+  padding: 12px 14px;
+  border: 1px dashed rgba(139, 92, 246, 0.35);
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.spy-drag-card.is-referee {
+  border-color: rgba(139, 92, 246, 0.55);
+}
+
+.spy-transfer-inline {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.spy-transfer-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.spy-transfer-select {
+  width: auto !important;
+  min-width: 140px;
+  max-width: 240px;
+}
+
+/* 公开局内裁判播报条 */
+.spy-announcements-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.spy-announcement-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-left: 4px solid var(--accent);
+  animation: resultLock 260ms ease;
+}
+.spy-announcement-bar.team-b {
+  background: rgba(56, 168, 255, 0.12);
+  border-color: var(--team-blue);
+  border-left-color: var(--team-blue);
+}
+.spy-ann-tag {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 9px;
+  background: var(--accent);
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+.spy-announcement-bar.team-b .spy-ann-tag { background: var(--team-blue-deep); }
+.spy-ann-text {
+  font-size: 14.5px;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+/* 裁判上帝视角控制台 */
+.spy-referee-console {
+  margin-bottom: 18px;
+  border-top: 3px solid #8B5CF6;
+}
+.ref-console-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.ref-console-title {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--text-primary);
+  margin-top: 2px;
+}
+.ref-console-head-ops {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ref-shield-active {
+  background: #7C3AED !important;
+  border-color: #7C3AED !important;
+  color: #FFFFFF !important;
+}
+.ref-workflow-banner {
+  padding: 11px 14px;
+  margin-bottom: 16px;
+  background: var(--bg-deep);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  border-left: 3px solid #8B5CF6;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+.ref-workflow-banner strong { color: var(--text-primary); }
+
+.ref-spy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.ref-spy-card {
+  padding: 18px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ref-spy-card.team-b { border-top-color: var(--team-blue); }
+.ref-spy-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ref-state-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+}
+.ref-state-badge.is-pending-delay {
+  color: var(--amber);
+  border-color: rgba(232, 166, 64, 0.48);
+  background: rgba(232, 166, 64, 0.14);
+}
+.ref-state-badge.is-announced {
+  color: var(--tactical-cyan);
+  border-color: rgba(0, 229, 192, 0.42);
+  background: var(--cyan-soft);
+}
+.ref-secret-block {
+  transition: filter var(--t-fast), opacity var(--t-fast);
+}
+.ref-secret-block.is-shielded {
+  filter: blur(8px);
+  opacity: 0.42;
+  user-select: none;
+  pointer-events: none;
+}
+.ref-spy-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ref-spy-name {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--text-primary);
+}
+.ref-spy-task {
+  padding: 12px 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ref-spy-card.team-b .ref-spy-task { border-left-color: var(--team-blue); }
+.ref-spy-task-tag {
+  font-family: var(--font-tech);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--accent-text);
+}
+.ref-spy-card.team-b .ref-spy-task-tag { color: var(--team-blue); }
+.ref-spy-task-desc {
+  font-size: 14px;
+  color: var(--text-primary);
+  line-height: 1.55;
+}
+.ref-penalty-box {
+  padding: 12px 14px;
+  background: rgba(232, 166, 64, 0.08);
+  border: 1px solid rgba(232, 166, 64, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ref-penalty-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ref-penalty-k {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--amber);
+}
+.ref-penalty-mini-ops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ref-penalty-text {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+.ref-broadcast-preview {
+  padding: 8px 10px;
+  background: var(--bg-panel);
+  border: 1px dashed var(--border-strong);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  word-break: break-word;
+}
+.ref-card-actions {
+  margin-top: auto;
+}
+.ref-btn-main {
+  width: 100%;
+  min-height: 44px;
+}
+.ref-console-footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 揭晓页裁判复盘信息 */
+.spy-reveal-ref-banner {
+  margin: -10px 0 18px;
+  padding: 8px 14px;
+  display: inline-block;
+  background: rgba(139, 92, 246, 0.12);
+  border: 1px solid rgba(139, 92, 246, 0.38);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.spy-reveal-ref-banner strong { color: var(--text-primary); }
+.spy-reveal-ref-status {
+  margin-top: 10px;
+  padding: 4px 10px;
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border-subtle);
+}
+.spy-reveal-ref-status.is-done {
+  color: var(--tactical-cyan);
+  background: var(--cyan-soft);
+  border-color: rgba(0, 229, 192, 0.4);
+}
+.spy-reveal-ref-status.is-undone {
+  color: var(--text-muted);
+  background: var(--bg-panel);
+}
+.spy-reveal-penalty {
+  margin-top: 8px;
+  padding: 7px 10px;
+  background: rgba(232, 166, 64, 0.10);
+  border: 1px solid rgba(232, 166, 64, 0.34);
+  font-size: 12.5px;
+  color: var(--amber);
+  line-height: 1.45;
+}
 .rule-lib-notice-text {
   font-size: 13.5px;
   font-weight: 700;
@@ -3690,6 +4147,8 @@ body.modal-open { overflow: hidden; }
   .teamsplit-vs { font-size: 36px; padding: 4px 0; }
   .spy-drag-area { grid-template-columns: 1fr; }
   .spy-roster-teams { grid-template-columns: 1fr; }
+  .spy-rules-brief-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ref-spy-grid { grid-template-columns: 1fr; }
 }
 
 /* 触控设备与平板/手机全按钮热区 >= 44px */
@@ -3760,8 +4219,12 @@ body.modal-open { overflow: hidden; }
   .rule-lib-tab { flex: 1; justify-content: center; padding: 0 10px; font-size: 13px; height: 42px; }
   .rule-lib-body { padding: 14px 16px 18px; }
   .rule-lib-challenge-grid,
+  .rule-lib-protocol-grid,
   .rule-lib-spy-list,
   .rule-lib-spy-grid { grid-template-columns: 1fr; }
+  .spy-rules-brief { padding: 16px; }
+  .spy-rules-brief-grid { grid-template-columns: 1fr; }
+  .spy-banner-meta { margin-left: 0; width: 100%; }
   .spy-reveal-row-task { text-align: left; margin-left: 0; flex-basis: 100%; }
 
   .teamsplit-panel { padding: 18px 14px; }

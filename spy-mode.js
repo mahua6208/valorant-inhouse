@@ -434,6 +434,64 @@ async function initSpyMode(ctx) {
 // ========== 在线 Lobby 房间 ==========
 let lobbyChannel = null, lobbyRoomCode = null, lobbyState = null;
 let lobbyBotBusy = false, lobbyTacticsBusy = false;
+let refereeActionBusy = false, refereeStreamShield = false;
+
+function isReferee() {
+  if (myIdentity && myIdentity.is_referee === true) return true;
+  var myUid = (window._currentUser && window._currentUser.id) ? String(window._currentUser.id) : '';
+  if (!myUid || !lobbyState) return false;
+  if (lobbyState.referee && String(lobbyState.referee.user_id || '') === myUid) return true;
+  return (lobbyState.players || []).some(function(p) {
+    return String(p.user_id || '') === myUid && p.team === 'REF';
+  });
+}
+
+function pickRandomPenalty(excludeText) {
+  var pool = Array.isArray(window.spyPenalties) && window.spyPenalties.length
+    ? window.spyPenalties
+    : (Array.isArray(window.challengeRules) ? window.challengeRules : []);
+  if (!pool.length) return '全队枪械只能使用手枪';
+  var candidates = excludeText && pool.length > 1
+    ? pool.filter(function(item) { return item !== excludeText; })
+    : pool;
+  var arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return candidates[arr[0] % candidates.length];
+}
+
+function buildBroadcastText(teamKey, penalty) {
+  var teamName = teamKey === 'A' ? 'A队（红方）' : 'B队（蓝方）';
+  return '【裁判播报】' + teamName + '内鬼已完成秘密任务！处罚生效：' + teamName + '全员下一回合必须执行「' + penalty + '」！';
+}
+
+function copyTextSafe(text, okMsg) {
+  if (!text) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function() {
+      window.showToast && window.showToast(okMsg || '已复制到剪贴板', 2400);
+    }).catch(function() {
+      fallbackCopyText(text, okMsg);
+    });
+  } else {
+    fallbackCopyText(text, okMsg);
+  }
+}
+
+function fallbackCopyText(text, okMsg) {
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    window.showToast && window.showToast(okMsg || '已复制到剪贴板', 2400);
+  } catch (e) {
+    window.showToast && window.showToast('自动复制失败，请手动复制播报内容', 2600);
+  }
+}
 
 // 我的内鬼身份，由 RPC lobby_get_my_spy 按调用者下发。
 // 为什么不能客户端自己算：修复前内鬼姓名明文存在 rooms.spy_state 里，
@@ -504,20 +562,15 @@ async function joinSpyLobby(inputCode) {
     });
     if (newState.error) {
       var msg = newState.error.message || '加入失败';
-      if (msg.includes('房间已满')) { window.showToast && window.showToast('房间已满（最多10人）', 2000); }
+      if (msg.includes('房间已满')) { window.showToast && window.showToast('房间已满（最多 10 名选手 + 1 名裁判）', 2400); }
       else if (msg.includes('不存在')) { window.showToast && window.showToast('房间不存在或已关闭', 3000); }
       else { window.showToast && window.showToast('加入失败: ' + msg, 3000); }
       return;
     }
     lobbyState = newState.data;
-    // phase 门禁：只拒绝「已关闭」与「进行中的新玩家」，回归老玩家放行。
-    // 历史缺陷：原判断 phase !== 'lobby' 一刀切，游戏中刷新/重连的老玩家也被
-    // 挡住（toast 后直接 return，不订阅不渲染）——与 PROJECT_CONTEXT 既有功能
-    // 「断线重连：游戏中途退出可重新加入恢复身份」直接矛盾，手机端刷新必中。
-    // 回归成员判定：lobby_add_player 按 user_id 去重且保留老玩家队伍，
-    // 故「在 players 里且有 A/B 队」即回归成员；新加入者 team 为 null 仍被拒。
+    // phase 门禁：只拒绝「已关闭」与「进行中的新玩家」，回归老玩家（含 A/B 队与裁判席 REF）放行。
     var myRow = (lobbyState.players || []).find(function(p) { return p.user_id === uid; });
-    var isReturning = !!(myRow && (myRow.team === 'A' || myRow.team === 'B'));
+    var isReturning = !!(myRow && (myRow.team === 'A' || myRow.team === 'B' || myRow.team === 'REF'));
     var phaseOk = lobbyState.phase === 'lobby'
       || (isReturning && (lobbyState.phase === 'playing' || lobbyState.phase === 'revealed'));
     if (lobbyState.phase && !phaseOk) {
@@ -623,31 +676,42 @@ function renderSpyLobby() {
 
   if (phase === 'lobby') {
     var players = lobbyState.players || [];
-    var unassigned = players.filter(function(p) { return !p.team || (p.team !== 'A' && p.team !== 'B'); });
+    var refereeList = players.filter(function(p) { return p.team === 'REF'; });
+    var referee = refereeList.length ? refereeList[0] : null;
+    var contestants = players.filter(function(p) { return p.team !== 'REF'; });
+    var unassigned = players.filter(function(p) { return !p.team || (p.team !== 'A' && p.team !== 'B' && p.team !== 'REF'); });
     var teamA = players.filter(function(p) { return p.team === 'A'; });
     var teamB = players.filter(function(p) { return p.team === 'B'; });
     var canStart = teamA.length >= 1 && teamB.length >= 1;
     var botCount = players.filter(function(p) { return RT && RT.isBotPlayer(p); }).length;
-    var isFull = players.length >= 10;
+    var remainContestantSlots = Math.min(10 - contestants.length, 11 - players.length);
+    var isContestantFull = remainContestantSlots <= 0;
     var hasAnyAgent = Object.keys(agentsMap).length > 0;
     var hasTeamAAgent = teamA.some(function(p) { return p.user_id && agentsMap[String(p.user_id)]; });
     var hasTeamBAgent = teamB.some(function(p) { return p.user_id && agentsMap[String(p.user_id)]; });
+    var hostUid = String(lobbyState.host_user_id || '');
+    var hostPlayer = players.find(function(p) { return String(p.user_id || '') === hostUid; });
+    var hostDisplayName = (hostPlayer && hostPlayer.name) || lobbyState.host_name || '-';
+    var canQuickTransferToRef = host && referee && String(referee.user_id || '') !== hostUid;
 
     var hostManageBar = host
       ? '<div class="rt-bot-bar spy-manage-bar">' +
           '<div class="rt-bot-actions">' +
             '<span class="rt-bot-tag" translate="no">TEST BOTS</span>' +
-            '<button type="button" class="rt-btn-ghost" onclick="addLobbyBots()"' + (isFull || lobbyBotBusy ? ' disabled' : '') + '>' +
-              (isFull ? '大厅已满 10 人' : ('一键补满 10 人 (+' + (10 - players.length) + ')')) +
+            '<button type="button" class="rt-btn-ghost" onclick="addLobbyBots()"' + (isContestantFull || lobbyBotBusy ? ' disabled' : '') + '>' +
+              (isContestantFull ? '选手已满 10 人' : ('一键补满 10 选手 (+' + remainContestantSlots + ')')) +
             '</button>' +
-            '<button type="button" class="rt-btn-ghost" onclick="addLobbyBots(1)"' + (isFull || lobbyBotBusy ? ' disabled' : '') + '>+1 模拟假人</button>' +
+            '<button type="button" class="rt-btn-ghost" onclick="addLobbyBots(1)"' + (isContestantFull || lobbyBotBusy ? ' disabled' : '') + '>+1 模拟假人</button>' +
             (botCount > 0
               ? '<button type="button" class="rt-btn-ghost rt-btn-danger" onclick="clearLobbyBots()"' + (lobbyBotBusy ? ' disabled' : '') + '>清除假人 (' + botCount + ')</button>'
               : '') +
           '</div>' +
           '<div class="rt-bot-actions">' +
-            '<button type="button" class="rt-btn-ghost" onclick="autoAssignLobbyTeams(\'rank\')"' + (players.length < 2 ? ' disabled' : '') + '>段位平衡分队</button>' +
-            '<button type="button" class="rt-btn-ghost" onclick="autoAssignLobbyTeams(\'random\')"' + (players.length < 2 ? ' disabled' : '') + '>随机分 A/B 队</button>' +
+            (canQuickTransferToRef
+              ? '<button type="button" class="rt-btn-ghost spy-btn-transfer-ref" onclick="transferLobbyHost(\'' + esc(String(referee.user_id)) + '\',\'' + esc(referee.name) + '\')">房主转给裁判 (' + esc(referee.name) + ')</button>'
+              : '') +
+            '<button type="button" class="rt-btn-ghost" onclick="autoAssignLobbyTeams(\'rank\')"' + (contestants.length < 2 ? ' disabled' : '') + '>段位平衡分队</button>' +
+            '<button type="button" class="rt-btn-ghost" onclick="autoAssignLobbyTeams(\'random\')"' + (contestants.length < 2 ? ' disabled' : '') + '>随机分 A/B 队</button>' +
           '</div>' +
         '</div>'
       : '';
@@ -676,7 +740,7 @@ function renderSpyLobby() {
             '<span class="rt-global-kicker" translate="no">AGENT RANDOMIZER</span>' +
             '<span class="rt-global-tip">' +
               (host
-                ? '可为单队/双队抽取「标准5人位置组合（一突+二突+先锋+控场者+哨卫）」，也支持单人按类别随机'
+                ? '可为单队/双队抽取「标准5人位置组合（一突+二突+先锋+控场者+哨卫）」，也支持单人按类别随机（裁判不选特工）'
                 : '在你的卡片下方选择位置类别即可单独随机特工，结果全员实时同步') +
             '</span>' +
           '</div>' +
@@ -702,14 +766,17 @@ function renderSpyLobby() {
     }) : '';
 
     function playerCard(p) {
-      var isA = p.team === 'A', isB = p.team === 'B';
+      var isA = p.team === 'A', isB = p.team === 'B', isRef = p.team === 'REF';
       var uid = String(p.user_id || '');
       var isSelf = !!myUid && uid === myUid;
+      var isPlayerHost = !!uid && uid === hostUid;
       var isBot = RT ? RT.isBotPlayer(p) : false;
-      var canPick = !!uid && (host || isSelf);
-      var agentEntry = uid ? agentsMap[uid] : null;
+      var canPick = !isRef && !!uid && (host || isSelf);
+      var agentEntry = !isRef && uid ? agentsMap[uid] : null;
       var rk = p.rank || 0;
       var rankTag = (rk && window.getRankName) ? '<span class="spy-rank-tag">' + window.getRankName(rk) + '</span>' : '';
+      var hostTag = isPlayerHost ? '<span class="spy-host-badge">房主</span>' : '';
+      var refTag = isRef ? '<span class="spy-ref-badge">裁判/OB</span>' : '';
       var selfTag = isSelf ? '<span class="rt-self-badge">我</span>' : '';
       var botTag = isBot ? '<span class="rt-bot-badge" translate="no">BOT</span>' : '';
       var isMobile = window.matchMedia('(max-width: 640px)').matches;
@@ -718,14 +785,20 @@ function renderSpyLobby() {
       if (host) {
         var btnA = '<button type="button" class="spy-team-btn spy-team-btn-a' + (isA ? ' active' : '') + '" aria-label="' + (isA ? '取消分配到A队' : '分配到A队') + '" onclick="assignTeamFromCard(this,\'' + (isA ? 'null' : 'A') + '\')">' + (isA ? '✓A' : 'A') + '</button>';
         var btnB = '<button type="button" class="spy-team-btn spy-team-btn-b' + (isB ? ' active' : '') + '" aria-label="' + (isB ? '取消分配到B队' : '分配到B队') + '" onclick="assignTeamFromCard(this,\'' + (isB ? 'null' : 'B') + '\')">' + (isB ? '✓B' : 'B') + '</button>';
+        var btnRef = !isBot
+          ? '<button type="button" class="spy-team-btn spy-team-btn-ref' + (isRef ? ' active' : '') + '" title="' + (isRef ? '移出裁判席' : '设为裁判/OB（上帝视角）') + '" aria-label="' + (isRef ? '移出裁判席' : '设为裁判') + '" onclick="assignTeamFromCard(this,\'' + (isRef ? 'null' : 'REF') + '\')">' + (isRef ? '✓裁' : '裁') + '</button>'
+          : '';
+        var btnHost = (!isSelf && !isBot && uid)
+          ? '<button type="button" class="spy-team-btn spy-team-btn-host" title="将房主权限转让给该成员" aria-label="转让房主" onclick="transferLobbyHost(\'' + esc(uid) + '\',\'' + esc(p.name) + '\')">转房主</button>'
+          : '';
         var btnRm = (!isSelf && uid)
           ? '<button type="button" class="spy-team-btn spy-team-btn-rm" title="移出房间" aria-label="移出房间" onclick="removeLobbyMember(\'' + esc(uid) + '\',\'' + esc(p.name) + '\')">&times;</button>'
           : '';
-        actions = '<span class="spy-team-btn-row" onmousedown="event.stopPropagation()">' + btnA + btnB + btnRm + '</span>';
+        actions = '<span class="spy-team-btn-row" onmousedown="event.stopPropagation()">' + btnA + btnB + btnRef + btnHost + btnRm + '</span>';
       }
 
       var tacticsRow = '';
-      if (RT && (agentEntry || canPick)) {
+      if (RT && !isRef && (agentEntry || canPick)) {
         tacticsRow =
           '<div class="spy-card-tactics" draggable="false" onmousedown="event.stopPropagation()">' +
             RT.renderAgentBadge(agentEntry) +
@@ -743,40 +816,57 @@ function renderSpyLobby() {
           '</div>';
       }
 
-      return '<div class="spy-drag-card spy-drag-card-assign' + (isSelf ? ' is-self' : '') + (isMobile ? ' spy-drag-card-mobile' : '') + '" draggable="' + (host && !isMobile ? 'true' : 'false') + '" data-name="' + esc(p.name) + '" ondragstart="dragStart(event)">' +
+      return '<div class="spy-drag-card spy-drag-card-assign' + (isSelf ? ' is-self' : '') + (isRef ? ' is-referee' : '') + (isMobile ? ' spy-drag-card-mobile' : '') + '" draggable="' + (host && !isMobile ? 'true' : 'false') + '" data-name="' + esc(p.name) + '" ondragstart="dragStart(event)">' +
         '<div class="spy-card-top-row">' +
-          '<span class="spy-drag-name">' + esc(p.name) + selfTag + botTag + rankTag + '</span>' +
+          '<span class="spy-drag-name">' + esc(p.name) + hostTag + refTag + selfTag + botTag + rankTag + '</span>' +
           actions +
         '</div>' +
         tacticsRow +
       '</div>';
     }
 
+    var refereeZoneHtml =
+      '<div class="spy-drag-col spy-referee-zone"' + (host ? ' ondragover="allowDrop(event)" ondragleave="handleDragLeave(event)" ondrop="handleDropTeam(event,\'REF\')"' : '') + '>' +
+        '<div class="spy-referee-zone-head">' +
+          '<div class="spy-drag-label spy-drag-label-ref"><span class="team-dot dot-ref"></span>裁判席 · OB 上帝视角 (' + (referee ? '1' : '0') + ' / 1)</div>' +
+          '<span class="spy-referee-zone-tip">负责开播观战、核验任务并延迟 1 回合播报局内惩罚；不参与抽内鬼，开局锁定</span>' +
+        '</div>' +
+        '<div class="spy-drag-list">' +
+          (referee
+            ? playerCard(referee)
+            : '<div class="spy-referee-empty">' + (host ? '暂未指定裁判（可选）· 点击任意真人卡片「裁」按钮或拖拽至此设为裁判' : '暂未指定裁判（等待房主指派）') + '</div>') +
+        '</div>' +
+      '</div>';
+
     el.innerHTML = codeHtml +
       '<div class="spy-setup-card spy-dossier-shell">' +
-      '<div class="spy-setup-head"><span>行动大厅 · 已加入（' + players.length + ' / 10）</span></div>' +
-      '<div class="spy-sub-tip">群友登录后在「内鬼模式 → 输入房间码加入」接入当前行动房间；所有内鬼任务均在' + esc(getSpyRuleNote()) + '</div>' +
+      '<div class="spy-setup-head">' +
+        '<span>行动大厅 · 已加入 ' + players.length + ' / 11（选手 ' + contestants.length + '/10 · 裁判 ' + (referee ? 1 : 0) + '/1）</span>' +
+        '<span class="spy-host-indicator">当前房主：<strong>' + esc(hostDisplayName) + '</strong></span>' +
+      '</div>' +
+      '<div class="spy-sub-tip">群友登录后在「内鬼模式 → 输入房间码加入」接入房间；所有内鬼任务均在' + esc(getSpyRuleNote()) + '</div>' +
       hostManageBar +
       mapBannerHtml +
       globalAgentsBar +
+      refereeZoneHtml +
       '<div class="spy-drag-area">' +
         '<div class="spy-drag-col spy-drag-unassigned"' + (host ? ' ondragover="allowDrop(event)" ondragleave="handleDragLeave(event)" ondrop="handleDropTeam(event,null)"' : '') + '>' +
           '<div class="spy-drag-label">待分配 (' + unassigned.length + ')</div>' +
           '<div class="spy-drag-list">' + unassigned.map(playerCard).join('') + '</div>' +
         '</div>' +
         '<div class="spy-drag-col team-a"' + (host ? ' ondragover="allowDrop(event)" ondragleave="handleDragLeave(event)" ondrop="handleDropTeam(event,\'A\')"' : '') + '>' +
-          '<div class="spy-drag-label"><span class="team-dot dot-a"></span>TEAM A · 红方 (' + teamA.length + ')</div>' +
+          '<div class="spy-drag-label"><span class="team-dot dot-a"></span>TEAM A · 红方 (' + teamA.length + ' / 5)</div>' +
           barA +
           '<div class="spy-drag-list">' + teamA.map(playerCard).join('') + '</div>' +
         '</div>' +
         '<div class="spy-drag-col team-b"' + (host ? ' ondragover="allowDrop(event)" ondragleave="handleDragLeave(event)" ondrop="handleDropTeam(event,\'B\')"' : '') + '>' +
-          '<div class="spy-drag-label"><span class="team-dot dot-b"></span>TEAM B · 蓝方 (' + teamB.length + ')</div>' +
+          '<div class="spy-drag-label"><span class="team-dot dot-b"></span>TEAM B · 蓝方 (' + teamB.length + ' / 5)</div>' +
           barB +
           '<div class="spy-drag-list">' + teamB.map(playerCard).join('') + '</div>' +
         '</div>' +
       '</div>' +
       (host
-        ? '<div class="spy-start-wrap"><button type="button" class="btn-spy-mode btn-tac" onclick="startLobbySpy()"' + (canStart ? '' : ' disabled') + '>加密分发内鬼身份</button><div class="spy-sub-tip">需双方阵营各至少 1 名玩家（已抽地图与特工将自动带入对局）</div></div>'
+        ? '<div class="spy-start-wrap"><button type="button" class="btn-spy-mode btn-tac" onclick="startLobbySpy()"' + (canStart ? '' : ' disabled') + '>加密分发内鬼身份</button><div class="spy-sub-tip">需双方阵营各至少 1 名选手；开局后裁判自动进入上帝视角控制台</div></div>'
         : '<div class="spy-sub-tip" style="margin-top:16px;">等待房主分配双方阵营并开始...</div>') +
       '<div style="text-align:center;margin-top:14px;"><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button></div>' +
       '</div>';
@@ -785,20 +875,45 @@ function renderSpyLobby() {
   }
 }
 
+function renderHostTransferInline() {
+  if (!isHost() || !lobbyState) return '';
+  var RT = window.RoomTactics;
+  var myUid = (window._currentUser && window._currentUser.id) ? String(window._currentUser.id) : '';
+  var humans = (lobbyState.players || []).filter(function(p) {
+    var uid = String(p.user_id || '');
+    var isBot = RT ? RT.isBotPlayer(p) : (!!p.is_bot || uid.indexOf('00000000-0000-4b07-8000-') === 0);
+    return uid && uid !== myUid && !isBot;
+  });
+  if (!humans.length) return '';
+  var opts = humans.map(function(p) {
+    var tag = p.team === 'REF' ? '（裁判）' : (p.team ? '（' + p.team + '队）' : '');
+    return '<option value="' + esc(String(p.user_id)) + '">' + esc(p.name) + tag + '</option>';
+  }).join('');
+  return '<div class="spy-transfer-inline">' +
+    '<span class="spy-transfer-label">转让房主：</span>' +
+    '<select class="rt-pool-select spy-transfer-select" id="spyTransferSelect" aria-label="选择要转让房主的成员">' + opts + '</select>' +
+    '<button type="button" class="rt-btn-ghost" onclick="transferHostFromSelect()">确认转让</button>' +
+  '</div>';
+}
+
 function renderLobbyGameView() {
   var RT = window.RoomTactics;
   var host = isHost();
+  var refereeMe = isReferee();
   var myUid = (window._currentUser && window._currentUser.id) ? String(window._currentUser.id) : '';
   var tactics = (lobbyState && lobbyState.tactics) || {};
   var agentsMap = tactics.agents || {};
   var teamModes = tactics.team_modes || {};
+  var refInfo = lobbyState.referee || (lobbyState.players || []).find(function(p) { return p.team === 'REF'; }) || null;
+  var hostUid = String(lobbyState.host_user_id || '');
+  var hostPlayer = (lobbyState.players || []).find(function(p) { return String(p.user_id || '') === hostUid; });
+  var hostDisplayName = (hostPlayer && hostPlayer.name) || lobbyState.host_name || '-';
 
   if (lobbyState.phase === 'closed' || lobbyState.phase === 'done') {
     var el = document.getElementById('spyLobbyView');
     if (el) el.innerHTML = '<div class="spy-setup-card spy-dossier-shell spy-reveal-card"><div class="spy-kicker">OPERATION CLOSED</div><div class="spy-reveal-title">行动房间已关闭</div><div class="spy-sub-tip" style="margin-bottom:16px;">房主已结束并关闭本次内鬼行动。</div><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">返回入口</button></div>';
     return;
   }
-  // 内鬼身份由服务端下发（myIdentity.is_spy），不再用昵称比对 spy_state
   var isSpy = !!(myIdentity && myIdentity.is_spy === true);
   var myTaskIdx = (myIdentity && myIdentity.task != null) ? myIdentity.task : null;
   var myTeam = (myIdentity && myIdentity.team) ? myIdentity.team : null;
@@ -823,7 +938,11 @@ function renderLobbyGameView() {
 
   var el = document.getElementById('spyLobbyView');
   if (!el) return;
-  var codeHtml = '<div class="spy-code-banner"><span class="spy-code-k">ROOM CODE</span><span class="spy-code-v">' + esc(lobbyRoomCode) + '</span></div>';
+  var codeHtml = '<div class="spy-code-banner">' +
+    '<span class="spy-code-k">ROOM CODE</span>' +
+    '<span class="spy-code-v">' + esc(lobbyRoomCode) + '</span>' +
+    '<span class="spy-banner-meta">房主：<strong>' + esc(hostDisplayName) + '</strong>' + (refInfo && refInfo.name ? ' &nbsp;|&nbsp; 裁判：<strong>' + esc(refInfo.name) + '</strong>' : '') + '</span>' +
+  '</div>';
 
   if (lobbyState.phase === 'revealed') {
     var taskA = lobbyState.tasks && lobbyState.tasks[lobbyState.team_a_spy_name];
@@ -834,11 +953,25 @@ function renderLobbyGameView() {
     var taskBD = taskBObj ? esc(formatSpyTaskFull(taskBObj)) : '-';
     var spyAUid = findUidByName(lobbyState.team_a_spy_name);
     var spyBUid = findUidByName(lobbyState.team_b_spy_name);
+    var refSum = lobbyState.referee_summary || null;
     var mapBannerRevealed = (RT && tactics.map)
       ? '<div class="rt-section-gap">' + RT.renderMapBanner({ tactics: tactics, isHost: false, scope: 'spy_revealed', compact: true, handlers: {} }) + '</div>'
       : '';
 
-    var allTaskRows = (lobbyState.players || []).map(function(p, idx) {
+    function renderRevealRefMeta(teamKey) {
+      if (!refSum || !refSum.referee_name) return '';
+      var done = teamKey === 'A' ? !!refSum.spy_a_done : !!refSum.spy_b_done;
+      var pen = teamKey === 'A' ? refSum.spy_a_penalty : refSum.spy_b_penalty;
+      var statusCls = done ? 'is-done' : 'is-undone';
+      var statusTxt = done ? '裁判确认：已完成秘密任务' : '裁判记录：未完成秘密任务';
+      var penHtml = done && pen
+        ? '<div class="spy-reveal-penalty">触发局内惩罚：' + esc(pen) + '</div>'
+        : '';
+      return '<div class="spy-reveal-ref-status ' + statusCls + '">' + statusTxt + '</div>' + penHtml;
+    }
+
+    var contestantsRevealed = (lobbyState.players || []).filter(function(p) { return p.team === 'A' || p.team === 'B'; });
+    var allTaskRows = contestantsRevealed.map(function(p, idx) {
       var isSpyP = (p.name === lobbyState.team_a_spy_name || p.name === lobbyState.team_b_spy_name);
       var tIdx = lobbyState.tasks && lobbyState.tasks[p.name];
       var tObj = getSpyTask(tIdx);
@@ -857,13 +990,15 @@ function renderLobbyGameView() {
       '<div class="spy-setup-card spy-dossier-shell spy-reveal-card">' +
       mapBannerRevealed +
       '<div class="spy-kicker">DECLASSIFIED // RESULT</div><div class="spy-reveal-title">全员身份已解密</div>' +
+      (refSum && refSum.referee_name ? '<div class="spy-reveal-ref-banner">本局裁判 / OB：<strong>' + esc(refSum.referee_name) + '</strong>（仅局内即时惩罚，赛后仅揭晓身份）</div>' : '') +
       '<div class="spy-reveal-teams">' +
-      '<div class="spy-reveal-col reveal-animate"><div class="spy-reveal-team team-a">TEAM A 内鬼</div><div class="spy-reveal-name">' + esc(lobbyState.team_a_spy_name || '-') + rankTagOf(lobbyState.team_a_spy_name) + '</div><div class="spy-reveal-agent">' + agentPillByUid(spyAUid) + '</div><div class="spy-reveal-task">任务：' + taskAD + '</div></div>' +
-      '<div class="spy-reveal-col reveal-animate"><div class="spy-reveal-team team-b">TEAM B 内鬼</div><div class="spy-reveal-name">' + esc(lobbyState.team_b_spy_name || '-') + rankTagOf(lobbyState.team_b_spy_name) + '</div><div class="spy-reveal-agent">' + agentPillByUid(spyBUid) + '</div><div class="spy-reveal-task">任务：' + taskBD + '</div></div>' +
+      '<div class="spy-reveal-col reveal-animate"><div class="spy-reveal-team team-a">TEAM A 内鬼</div><div class="spy-reveal-name">' + esc(lobbyState.team_a_spy_name || '-') + rankTagOf(lobbyState.team_a_spy_name) + '</div><div class="spy-reveal-agent">' + agentPillByUid(spyAUid) + '</div><div class="spy-reveal-task">任务：' + taskAD + '</div>' + renderRevealRefMeta('A') + '</div>' +
+      '<div class="spy-reveal-col reveal-animate"><div class="spy-reveal-team team-b">TEAM B 内鬼</div><div class="spy-reveal-name">' + esc(lobbyState.team_b_spy_name || '-') + rankTagOf(lobbyState.team_b_spy_name) + '</div><div class="spy-reveal-agent">' + agentPillByUid(spyBUid) + '</div><div class="spy-reveal-task">任务：' + taskBD + '</div>' + renderRevealRefMeta('B') + '</div>' +
       '</div>' +
-      '<div class="spy-all-tasks-wrap"><div class="spy-all-tasks-head">全员行动任务与特工记录</div>' +
+      '<div class="spy-all-tasks-wrap"><div class="spy-all-tasks-head">参赛全员行动任务与特工记录</div>' +
       '<div class="spy-reveal-all-tasks">' + allTaskRows + '</div></div>' +
-      (host ? '<button type="button" class="btn-spin btn-tac btn-tac-primary" onclick="resetLobbySpy()" style="margin-top:20px;">开启下一局</button>' : '') +
+      (host ? '<button type="button" class="btn-spin btn-tac btn-tac-primary" onclick="resetLobbySpy()" style="margin-top:20px;">开启下一局（保留裁判席）</button>' : '') +
+      renderHostTransferInline() +
       '<div style="text-align:center;margin-top:14px;"><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button></div>' +
       '</div>';
   } else {
@@ -885,22 +1020,17 @@ function renderLobbyGameView() {
         '</div>'
       : '';
 
-    var myAgent = myUid ? agentsMap[myUid] : null;
-    var myAgentStrip = (RT && myUid)
-      ? '<div class="rt-my-agent-strip spy-playing-my-agent">' +
-          '<div class="rt-my-agent-left">' +
-            '<span class="rt-my-agent-label">我的本局特工</span>' +
-            RT.renderAgentBadge(myAgent) +
-          '</div>' +
-          RT.renderPlayerPicker({
-            scope: 'spy_playing',
-            userId: myUid,
-            teamKey: myTeam || '',
-            agentEntry: myAgent,
-            isSelf: true,
-            onPoolChange: 'spySetPlayerPool',
-            onRoll: 'spyRollPlayerAgent'
-          }) +
+    var announcements = Array.isArray(lobbyState.announcements) ? lobbyState.announcements : [];
+    var announcementsHtml = announcements.length
+      ? '<div class="spy-announcements-wrap">' +
+          announcements.map(function(ann) {
+            var tk = ann.team === 'A' ? 'A' : 'B';
+            var tName = tk === 'A' ? 'TEAM A · 红方' : 'TEAM B · 蓝方';
+            return '<div class="spy-announcement-bar team-' + tk.toLowerCase() + '">' +
+              '<span class="spy-ann-tag">裁判局内播报</span>' +
+              '<span class="spy-ann-text"><strong>' + tName + '</strong> 内鬼已完成秘密任务！<strong>' + tName + '全员下一回合连坐处罚：</strong>' + esc(ann.penalty || '') + '</span>' +
+            '</div>';
+          }).join('') +
         '</div>'
       : '';
 
@@ -969,8 +1099,144 @@ function renderLobbyGameView() {
         '</div>'
       : '';
 
+    if (refereeMe) {
+      var rv = (myIdentity && myIdentity.referee_view) || null;
+      var shieldCls = refereeStreamShield ? ' is-shielded' : '';
+
+      function renderRefereeSpyCard(tk) {
+        var spyName = rv ? (tk === 'A' ? rv.team_a_spy_name : rv.team_b_spy_name) : '';
+        var spyUid = rv ? (tk === 'A' ? rv.team_a_spy_id : rv.team_b_spy_id) : '';
+        var isDone = rv ? !!(tk === 'A' ? rv.spy_a_done : rv.spy_b_done) : false;
+        var penalty = rv ? (tk === 'A' ? rv.spy_a_penalty : rv.spy_b_penalty) : '';
+        var isAnnounced = rv ? !!(tk === 'A' ? rv.spy_a_announced : rv.spy_b_announced) : false;
+        var tIdx = spyName && lobbyState.tasks ? lobbyState.tasks[spyName] : null;
+        var tObj = getSpyTask(tIdx);
+        var teamTitle = tk === 'A' ? 'TEAM A · 红方内鬼' : 'TEAM B · 蓝方内鬼';
+        var teamCls = tk === 'A' ? 'team-a' : 'team-b';
+        var statusBadge = isAnnounced
+          ? '<span class="ref-state-badge is-announced">已播报生效</span>'
+          : (isDone
+            ? '<span class="ref-state-badge is-pending-delay">已完成 · 待延迟 1 回合播报</span>'
+            : '<span class="ref-state-badge is-watching">观战核验中</span>');
+
+        var controlsHtml = '';
+        if (!isDone) {
+          controlsHtml =
+            '<div class="ref-card-actions">' +
+              '<button type="button" class="btn-tac btn-tac-primary ref-btn-main" onclick="refereeMarkDone(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>确认已完成 &amp; 抽取下回合惩罚</button>' +
+            '</div>';
+        } else {
+          controlsHtml =
+            '<div class="ref-penalty-box">' +
+              '<div class="ref-penalty-head">' +
+                '<span class="ref-penalty-k">' + (tk === 'A' ? 'A 队' : 'B 队') + '全员下回合连坐惩罚</span>' +
+                '<div class="ref-penalty-mini-ops">' +
+                  '<button type="button" class="rt-btn-ghost" onclick="refereeRerollPenalty(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>换一条惩罚</button>' +
+                  '<button type="button" class="rt-btn-ghost rt-btn-danger" onclick="refereeUnmarkDone(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>撤回完成</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="ref-penalty-text">' + esc(penalty || '-') + '</div>' +
+              '<div class="ref-broadcast-preview">' + esc(buildBroadcastText(tk, penalty || '')) + '</div>' +
+            '</div>' +
+            '<div class="ref-card-actions">' +
+              (isAnnounced
+                ? '<button type="button" class="btn-tac btn-tac-secondary ref-btn-main" onclick="refereeCopyBroadcast(\'' + tk + '\')">再次复制游戏内播报话术</button>'
+                : '<button type="button" class="btn-tac btn-tac-primary ref-btn-main" onclick="refereeAnnounce(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>延迟 1 回合后：发布播报并复制话术</button>') +
+            '</div>';
+        }
+
+        return '<div class="ref-spy-card ' + teamCls + '">' +
+          '<div class="ref-spy-card-head">' +
+            '<span class="spy-team-label ' + teamCls + '">' + teamTitle + '</span>' +
+            statusBadge +
+          '</div>' +
+          '<div class="ref-secret-block' + shieldCls + '">' +
+            '<div class="ref-spy-who">' +
+              '<strong class="ref-spy-name">' + esc(spyName || '加载中...') + '</strong>' +
+              rankTagOf(spyName) +
+              agentPillByUid(spyUid) +
+            '</div>' +
+            '<div class="ref-spy-task">' +
+              '<span class="ref-spy-task-tag">' + (tObj ? esc(tObj.title) : '任务') + '</span>' +
+              '<span class="ref-spy-task-desc">' + (tObj ? esc(tObj.desc) : '正在同步秘密任务...') + '</span>' +
+            '</div>' +
+          '</div>' +
+          controlsHtml +
+        '</div>';
+      }
+
+      var allPlayersMonitor = (lobbyState.players || []).filter(function(p) { return p.team === 'A' || p.team === 'B'; }).map(function(p) {
+        var isSpyPlayer = rv && (p.name === rv.team_a_spy_name || p.name === rv.team_b_spy_name);
+        var tIdx = lobbyState.tasks && lobbyState.tasks[p.name];
+        var tObj = getSpyTask(tIdx);
+        var dotCls = p.team === 'A' ? 'dot-a' : 'dot-b';
+        var botTag = (RT && RT.isBotPlayer(p)) ? ' <span class="rt-bot-badge" translate="no">BOT</span>' : '';
+        return '<div class="spy-reveal-row' + (isSpyPlayer ? ' spy-revealed-spy' : '') + '">' +
+          '<span class="team-dot ' + dotCls + '"></span>' +
+          '<span class="spy-reveal-row-name">' + esc(p.name) + botTag + rankTagOf(p.name) + (isSpyPlayer ? ' <span class="spy-role-pill">真内鬼</span>' : '') + '</span>' +
+          agentPillByUid(p.user_id) +
+          '<span class="spy-reveal-row-task">' + (tObj ? esc(formatSpyTaskFull(tObj)) : '-') + '</span>' +
+        '</div>';
+      }).join('');
+
+      el.innerHTML = codeHtml +
+        mapBannerPlaying +
+        announcementsHtml +
+        '<div class="spy-setup-card spy-dossier-shell spy-referee-console">' +
+          '<div class="ref-console-head">' +
+            '<div>' +
+              '<div class="spy-kicker">LIVE OB // REFEREE GOD-VIEW CONSOLE</div>' +
+              '<div class="ref-console-title">裁判上帝视角控制台</div>' +
+            '</div>' +
+            '<div class="ref-console-head-ops">' +
+              '<button type="button" class="btn-tac-sm' + (refereeStreamShield ? ' ref-shield-active' : '') + '" onclick="toggleRefereeShield()">' +
+                (refereeStreamShield ? '已开启直播防窥（点击显示）' : '直播防窥遮罩') +
+              '</button>' +
+              '<button type="button" class="btn-tac-sm" onclick="openRuleLibraryModal(\'penalty\')">查看局内处罚池</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ref-workflow-banner">' +
+            '<strong>裁判播报流程：</strong>① ' + esc(getSpyRuleNote()) + ' → ② 观战确认内鬼完成任务后点击「确认完成 &amp; 抽惩罚」（此时不向选手剧透）→ ③ <strong>延迟 1 回合</strong>后点击「发布播报并复制话术」粘贴至游戏公屏，该队全员下回合连坐执行。' +
+          '</div>' +
+          (rv
+            ? '<div class="ref-spy-grid">' + renderRefereeSpyCard('A') + renderRefereeSpyCard('B') + '</div>' +
+              '<div class="spy-all-tasks-wrap">' +
+                '<div class="spy-all-tasks-head">全员监控档案（含全部选手特工与任务，红框为真内鬼）</div>' +
+                '<div class="spy-reveal-all-tasks ref-secret-block' + shieldCls + '">' + allPlayersMonitor + '</div>' +
+              '</div>'
+            : '<div class="spy-sub-tip" style="padding:24px 0;text-align:center;">正在从服务端鉴权拉取裁判上帝视角机密档案...</div>') +
+          '<div class="ref-console-footer">' +
+            '<button type="button" class="btn-spy-mode btn-tac" onclick="lobbyRevealSpies()">赛后解密并揭晓内鬼</button>' +
+            renderHostTransferInline() +
+            '<button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button>' +
+          '</div>' +
+        '</div>' +
+        rosterPanelHtml;
+      return;
+    }
+
+    var myAgent = myUid ? agentsMap[myUid] : null;
+    var myAgentStrip = (RT && myUid)
+      ? '<div class="rt-my-agent-strip spy-playing-my-agent">' +
+          '<div class="rt-my-agent-left">' +
+            '<span class="rt-my-agent-label">我的本局特工</span>' +
+            RT.renderAgentBadge(myAgent) +
+          '</div>' +
+          RT.renderPlayerPicker({
+            scope: 'spy_playing',
+            userId: myUid,
+            teamKey: myTeam || '',
+            agentEntry: myAgent,
+            isSelf: true,
+            onPoolChange: 'spySetPlayerPool',
+            onRoll: 'spyRollPlayerAgent'
+          }) +
+        '</div>'
+      : '';
+
     el.innerHTML = codeHtml +
       mapBannerPlaying +
+      announcementsHtml +
       '<div class="spy-card-main">' +
       '<div class="spy-setup-card spy-dossier-shell spy-identity-dossier' + (isSpy ? ' is-impostor' : ' is-agent') + '">' +
       (isSpy
@@ -982,7 +1248,7 @@ function renderLobbyGameView() {
             var t = getSpyTask(myTaskIdx);
             return t ? '<div class="spy-task-card"><div class="spy-task-label">SECRET DIRECTIVE // 秘密任务</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div><div class="spy-task-timing">生效时机：' + esc(getSpyRuleNote()) + '</div></div>' : '';
           })() +
-          '<p class="spy-warning">注意隐蔽：完成任务的同时避免暴露身份，赛后由房主统一揭晓。</p>' +
+          '<p class="spy-warning">注意隐蔽：完成任务后裁判将延迟 1 回合播报并触发全队下回合连坐惩罚；赛后仅揭晓身份。</p>' +
           '</div>'
         : '<div class="spy-card-body">' +
           '<div class="spy-card-stamp">AGENT CLEARANCE</div>' +
@@ -992,9 +1258,10 @@ function renderLobbyGameView() {
             var t = getSpyTask(myTaskIdx);
             return t ? '<div class="spy-task-card"><div class="spy-task-label">FIELD CHALLENGE // 行动任务</div><div class="spy-task-title">' + esc(t.title) + '</div><div class="spy-task-desc">' + esc(t.desc) + '</div><div class="spy-task-timing">生效时机：' + esc(getSpyRuleNote()) + '</div></div>' : '';
           })() +
-          '<p class="spy-hint">你的核心目标是带领队伍赢得胜利，同时提防队内潜伏的内鬼。</p></div>') +
+          '<p class="spy-hint">若裁判播报己方内鬼完成任务，全队需在下回合共同执行局内惩罚；留意异常表现，赛后统一揭晓。</p></div>') +
       myAgentStrip +
-      (host ? '<div style="margin-top:20px;"><button type="button" class="btn-spy-mode btn-tac" onclick="lobbyRevealSpies()">解密并揭晓内鬼</button></div>' : '<p class="spy-sub-tip" style="margin-top:14px;">等待房主赛后统一揭晓结果...</p>') +
+      (host ? '<div style="margin-top:20px;"><button type="button" class="btn-spy-mode btn-tac" onclick="lobbyRevealSpies()">解密并揭晓内鬼</button></div>' : '<p class="spy-sub-tip" style="margin-top:14px;">等待房主或裁判赛后统一揭晓结果...</p>') +
+      renderHostTransferInline() +
       '<div style="margin-top:16px;"><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button></div>' +
       '</div></div>' +
       rosterPanelHtml;
@@ -1270,7 +1537,7 @@ async function startLobbySpy() {
 }
 
 async function lobbyRevealSpies() {
-  if (!lobbyState || !isHost() || !lobbyRoomCode) return;
+  if (!lobbyState || (!isHost() && !isReferee()) || !lobbyRoomCode) return;
   try {
     var sb = await getSupabase();
     var result = await sb.rpc('lobby_reveal_spy', { p_code: lobbyRoomCode });
@@ -1283,6 +1550,114 @@ async function lobbyRevealSpies() {
     // 揭晓后服务端已把内鬼姓名写回 spy_state，无需再查身份
     myIdentity = null;
   } catch (e) { window.showToast && window.showToast('揭晓失败: ' + e.message, 3000); }
+}
+
+// ========== 房主转让 & 裁判控场操作 ==========
+async function transferLobbyHost(targetUid, targetName) {
+  if (!lobbyState || !isHost() || !lobbyRoomCode || !targetUid) return;
+  var label = targetName || '该成员';
+  if (!confirm('确定将房主权限转让给「' + label + '」吗？转让后对方将接管房间发牌与控制权。')) return;
+  try {
+    var sb = await getSupabase();
+    var res = await sb.rpc('lobby_transfer_host', {
+      p_code: lobbyRoomCode,
+      p_target_user_id: String(targetUid)
+    });
+    if (res.error) throw res.error;
+    if (res.data && res.data.spy_state) {
+      lobbyState = res.data.spy_state;
+      if (res.data.host_user_id) lobbyState.host_user_id = res.data.host_user_id;
+    }
+    renderSpyLobby();
+    window.showToast && window.showToast('已将房主权限转让给「' + label + '」', 2400);
+  } catch (e) {
+    window.showToast && window.showToast('转让房主失败: ' + (e.message || '未知错误'), 3000);
+  }
+}
+
+function transferHostFromSelect() {
+  var sel = document.getElementById('spyTransferSelect');
+  if (!sel || !sel.value) return;
+  var opt = sel.options[sel.selectedIndex];
+  var rawName = opt ? opt.textContent.replace(/（[^）]*）$/, '') : '';
+  transferLobbyHost(sel.value, rawName);
+}
+
+async function execRefereeAction(teamKey, action, penalty, okMsg) {
+  if (!lobbyRoomCode || !isReferee() || refereeActionBusy) return null;
+  refereeActionBusy = true;
+  renderSpyLobby();
+  try {
+    var sb = await getSupabase();
+    var res = await sb.rpc('lobby_referee_action', {
+      p_code: lobbyRoomCode,
+      p_team: teamKey,
+      p_action: action,
+      p_penalty: penalty || null
+    });
+    if (res.error) throw res.error;
+    if (res.data) {
+      if (res.data.spy_state) lobbyState = res.data.spy_state;
+      if (res.data.referee_view) {
+        myIdentity = Object.assign({}, myIdentity || {}, {
+          is_referee: true,
+          referee_view: res.data.referee_view
+        });
+      }
+    }
+    if (okMsg && window.showToast) window.showToast(okMsg, 2600);
+    return res.data || null;
+  } catch (e) {
+    window.showToast && window.showToast('裁判操作失败: ' + (e.message || '未知错误'), 3000);
+    return null;
+  } finally {
+    refereeActionBusy = false;
+    renderSpyLobby();
+  }
+}
+
+async function refereeMarkDone(teamKey) {
+  var pen = pickRandomPenalty('');
+  await execRefereeAction(
+    teamKey,
+    'mark_done',
+    pen,
+    '已标记 ' + teamKey + ' 队内鬼完成并预抽惩罚（未向选手剧透，请延迟 1 回合再播报）'
+  );
+}
+
+async function refereeRerollPenalty(teamKey) {
+  var rv = myIdentity && myIdentity.referee_view;
+  var curPen = rv ? (teamKey === 'A' ? rv.spy_a_penalty : rv.spy_b_penalty) : '';
+  var pen = pickRandomPenalty(curPen || '');
+  await execRefereeAction(teamKey, 'set_penalty', pen, '已重新抽取局内惩罚：' + pen);
+}
+
+async function refereeUnmarkDone(teamKey) {
+  await execRefereeAction(teamKey, 'unmark_done', null, '已撤回 ' + teamKey + ' 队完成标记');
+}
+
+async function refereeAnnounce(teamKey) {
+  var rv = myIdentity && myIdentity.referee_view;
+  var pen = rv ? (teamKey === 'A' ? rv.spy_a_penalty : rv.spy_b_penalty) : '';
+  if (!pen) pen = pickRandomPenalty('');
+  var data = await execRefereeAction(teamKey, 'announce', pen, null);
+  if (data) {
+    var msg = buildBroadcastText(teamKey, pen);
+    copyTextSafe(msg, '已发布局内公告并复制公屏话术，直接粘贴到游戏聊天框即可！');
+  }
+}
+
+function refereeCopyBroadcast(teamKey) {
+  var rv = myIdentity && myIdentity.referee_view;
+  var pen = rv ? (teamKey === 'A' ? rv.spy_a_penalty : rv.spy_b_penalty) : '';
+  if (!pen) { window.showToast && window.showToast('暂无可复制的播报话术', 2000); return; }
+  copyTextSafe(buildBroadcastText(teamKey, pen), '游戏内播报话术已复制！');
+}
+
+function toggleRefereeShield() {
+  refereeStreamShield = !refereeStreamShield;
+  renderSpyLobby();
 }
 
 async function resetLobbySpy() {
@@ -1316,6 +1691,7 @@ async function leaveLobbyRoom() {
   }
   if (lobbyChannel) { lobbyChannel.unsubscribe(); lobbyChannel = null; }
   lobbyRoomCode = null; lobbyState = null; myIdentity = null;
+  refereeStreamShield = false;
   backToSpyEntry();
 }
 
@@ -1372,6 +1748,14 @@ window.addLobbyBots = addLobbyBots;
 window.clearLobbyBots = clearLobbyBots;
 window.autoAssignLobbyTeams = autoAssignLobbyTeams;
 window.removeLobbyMember = removeLobbyMember;
+window.transferLobbyHost = transferLobbyHost;
+window.transferHostFromSelect = transferHostFromSelect;
+window.refereeMarkDone = refereeMarkDone;
+window.refereeRerollPenalty = refereeRerollPenalty;
+window.refereeUnmarkDone = refereeUnmarkDone;
+window.refereeAnnounce = refereeAnnounce;
+window.refereeCopyBroadcast = refereeCopyBroadcast;
+window.toggleRefereeShield = toggleRefereeShield;
 window.spyDrawMap = spyDrawMap;
 window.spyToggleLobbyBanDrawer = spyToggleLobbyBanDrawer;
 window.spyTogglePlayingBanDrawer = spyTogglePlayingBanDrawer;

@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://media.valorant-api.com">
 
-<title>无畏契约 · 战术工具集 · V4.7.3</title>
+<title>无畏契约 · 战术工具集 · V4.8.0</title>
 
 <!-- 首屏同步主题：默认深色电竞风，遵循用户手动切换记录 -->
 <script>
@@ -40,7 +40,7 @@
   html.theme-light { background: #ECE8E1; color: #0F1923; }
   body { min-height: 100vh; overflow-x: hidden; font-family: 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 </style>
-<link rel="stylesheet" href="styles.css?v=46">
+<link rel="stylesheet" href="styles.css?v=47">
 </head>
 <body>
 <a href="#mainArea" class="skip-link">跳转到主内容</a>
@@ -181,7 +181,7 @@
     </li>
   </ul>
   <div class="drawer-footer">
-    <span class="drawer-ver">BUILD V4.7.3</span>
+    <span class="drawer-ver">BUILD V4.8.0</span>
     <a class="drawer-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
   </div>
 </aside>
@@ -337,7 +337,7 @@
               </span>
             </div>
             <h3 class="fc-title">内鬼模式</h3>
-            <p class="fc-desc">隐藏身份与秘密任务 · 赛后解密揭晓</p>
+            <p class="fc-desc">隐藏身份与秘密任务 · 裁判播报与局内惩罚</p>
           </div>
         </article>
       </div>
@@ -795,14 +795,14 @@
       <div class="page-head-main">
         <div class="page-kicker spy-kicker">CLASSIFIED // COVERT OPERATION</div>
         <h2 class="page-title">内鬼模式</h2>
-        <p class="page-sub">创建或加入加密行动房间，全员独立接收秘密任务；所有内鬼任务均在上下半场第 3 回合起开始计算。</p>
+        <p class="page-sub">支持 10 名选手 + 1 名裁判（上帝视角开播与播报）及房主转让；任务在上下半场第 3 回合起生效，完成后延迟 1 回合播报并触发局内连坐惩罚。</p>
       </div>
       <div class="page-head-actions">
-        <button type="button" class="btn-tac-sm rule-lib-entry-btn" id="spyTaskPoolBtn" onclick="openRuleLibraryModal('spy')" aria-haspopup="dialog" title="点击查看全部内鬼秘密任务与内战挑战规则">
+        <button type="button" class="btn-tac-sm rule-lib-entry-btn" id="spyTaskPoolBtn" onclick="openRuleLibraryModal('spy')" aria-haspopup="dialog" title="点击查看内鬼秘密任务、裁判规则与局内处罚池">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true">
             <path d="M2.5 4h11M2.5 8h11M2.5 12h7.5"/>
           </svg>
-          <span class="js-spy-pool-label">秘密任务库 17 项</span>
+          <span class="js-spy-pool-label">规则 / 任务 / 处罚库</span>
         </button>
       </div>
     </div>
@@ -818,8 +818,8 @@
             </svg>
           </div>
           <h3 class="spy-entry-title">创建线上机密房间</h3>
-          <p class="spy-entry-desc">生成房间码邀请队友加入，房主分配 A / B 阵营后自动下发加密身份与秘密任务。</p>
-          <div class="spy-entry-flow">创建房间 → 队友加入 → 分配阵营 → 加密发牌</div>
+          <p class="spy-entry-desc">生成房间码邀请队友加入（最多 10 选手 + 1 裁判），支持指派裁判席与转让房主，加密下发身份与秘密任务。</p>
+          <div class="spy-entry-flow">创建房间 → 队友加入 → 分配队伍/裁判 → 加密发牌</div>
         </article>
 
         <article class="spy-entry-card" role="button" tabindex="0" onclick="showJoinRoomView()">
@@ -829,9 +829,37 @@
             </svg>
           </div>
           <h3 class="spy-entry-title">输入房间码加入</h3>
-          <p class="spy-entry-desc">输入房主发布的房间码快速接入大厅，开局后仅能查看属于你自己的身份与任务。</p>
-          <div class="spy-entry-flow">输入房间码 → 同步大厅 → 查看个人密令</div>
+          <p class="spy-entry-desc">输入房主发布的房间码快速接入大厅；参赛选手仅见本人密令，裁判开局自动进入上帝视角控制台。</p>
+          <div class="spy-entry-flow">输入房间码 → 同步大厅 → 查看个人密令 / 裁判台</div>
         </article>
+      </div>
+
+      <div class="spy-rules-brief spy-dossier-shell">
+        <div class="spy-rules-brief-head">
+          <div>
+            <div class="spy-kicker">OPERATION PROTOCOL</div>
+            <div class="spy-rules-brief-title">内鬼模式核心规则与裁判机制</div>
+          </div>
+          <button type="button" class="btn-tac-sm" onclick="openRuleLibraryModal('penalty')">查看 16 条局内处罚池</button>
+        </div>
+        <div class="spy-rules-brief-grid">
+          <div class="spy-rule-brief-item">
+            <span class="spy-rule-brief-idx">01 · 生效时机</span>
+            <p>上下半场均从<strong>第 3 回合</strong>开始计算任务（第 1、2 回合不计入）。</p>
+          </div>
+          <div class="spy-rule-brief-item">
+            <span class="spy-rule-brief-idx">02 · 裁判席位</span>
+            <p>支持 <strong>10 选手 + 1 裁判</strong>，裁判不抽内鬼，开局锁定上帝视角（带直播防窥遮罩），房主可随时<strong>转让房主</strong>给裁判。</p>
+          </div>
+          <div class="spy-rule-brief-item">
+            <span class="spy-rule-brief-idx">03 · 延迟 1 回合播报</span>
+            <p>裁判观战确认某队内鬼完成任务后，<strong>延迟 1 个回合</strong>在游戏内播报对应队伍与处罚，防止当场秒暴露内鬼。</p>
+          </div>
+          <div class="spy-rule-brief-item">
+            <span class="spy-rule-brief-idx">04 · 局内连坐处罚</span>
+            <p>播报生效后，该队<strong>全员（含内鬼）下一回合</strong>共同执行 1 条抽取的局内惩罚；仅局内处罚，赛后仅解密揭晓身份。</p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -865,7 +893,7 @@
     <div class="footer-left">
       <span class="footer-brand">VALORANT INHOUSE TACTICAL TOOLKIT</span>
       <span class="footer-sep">/</span>
-      <span class="footer-ver">V4.7.3</span>
+      <span class="footer-ver">V4.8.0</span>
     </div>
     <div class="footer-right">
       <a class="sidebar-feedback-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
@@ -958,7 +986,7 @@
       </button>
     </div>
 
-    <div class="rule-lib-tabs" role="tablist" aria-label="切换查看规则或任务库">
+    <div class="rule-lib-tabs" role="tablist" aria-label="切换查看规则、任务或处罚库">
       <button type="button" class="rule-lib-tab active" role="tab" id="tabRuleChallenge" data-tab="challenge" aria-selected="true" onclick="switchRuleLibraryTab('challenge')">
         <span>内战挑战规则</span>
         <span class="rule-lib-badge" id="ruleTabChallengeCount">29</span>
@@ -967,17 +995,21 @@
         <span>内鬼秘密任务</span>
         <span class="rule-lib-badge" id="ruleTabSpyCount">17</span>
       </button>
+      <button type="button" class="rule-lib-tab" role="tab" id="tabRulePenalty" data-tab="penalty" aria-selected="false" onclick="switchRuleLibraryTab('penalty')">
+        <span>局内处罚池</span>
+        <span class="rule-lib-badge" id="ruleTabPenaltyCount">16</span>
+      </button>
     </div>
 
     <div class="rule-lib-body" id="ruleLibBody"></div>
   </div>
 </div>
 
-<script src="app-data.js?v=20"></script>
+<script src="app-data.js?v=21"></script>
 <script src="room-tactics.js?v=1"></script>
 <script type="module" src="auth.js?v=41"></script>
 <script type="module" src="teamsplit.js?v=43"></script>
-<script type="module" src="spy-mode.js?v=44"></script>
-<script defer src="app.js?v=47"></script>
+<script type="module" src="spy-mode.js?v=45"></script>
+<script defer src="app.js?v=48"></script>
 </body>
 </html>
