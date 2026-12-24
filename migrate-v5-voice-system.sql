@@ -59,7 +59,7 @@ CREATE INDEX IF NOT EXISTS idx_voice_permissions_allowed ON public.voice_permiss
 ALTER TABLE public.voice_permissions ENABLE ROW LEVEL SECURITY;
 
 -- 辅助鉴权函数：判断当前登录用户是否为语音管理员
-CREATE OR REPLACE FUNCTION public.is_voice_admin(p_uid uuid DEFAULT (select auth.uid()))
+CREATE OR REPLACE FUNCTION public.is_voice_admin(p_uid uuid DEFAULT auth.uid())
 RETURNS boolean
 LANGUAGE sql
 STABLE
