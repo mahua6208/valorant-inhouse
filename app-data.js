@@ -141,9 +141,16 @@ window.spyPenalties = spyPenalties;
 function getSupabase() {
   if (window.__sbPromise) return window.__sbPromise;
   window.__sbPromise = (async () => {
-    const { createClient } = (await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/+esm'));
+    // 随站点发布，首次加载失败后用新 URL 重试，避免浏览器缓存失败的模块。
+    const src = './vendor/supabase-2.121.0.js';
+    const { createClient } = await import(src + (window.__sbRetry ? '?retry=' + window.__sbRetry : ''))
+      .catch(() => import(src + '?retry=' + Date.now()));
     return createClient('https://bxocayczhgxqnxexydlx.supabase.co', 'sb_publishable_FJ89iPnzzyIYblprD_DJpw_2MtEtWcx');
-  })();
+  })().catch(error => {
+    window.__sbPromise = null;
+    window.__sbRetry = Date.now();
+    throw error;
+  });
   return window.__sbPromise;
 }
 window._getSupabase = getSupabase;

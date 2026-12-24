@@ -335,6 +335,7 @@ let captchaReqSeq = 0;
 
 async function loadCaptcha() {
   const seq = ++captchaReqSeq;
+  currentCaptcha = null;
   const container = document.getElementById('authTurnstile');
   if (!container) return;
   container.style.display = '';
@@ -377,7 +378,7 @@ async function loadCaptcha() {
     container.removeAttribute('style');
     const tip = document.createElement('div');
     tip.style.cssText = 'font-size:12px;color:var(--accent-text);line-height:1.5;';
-    tip.textContent = '人机验证加载失败：' + (e && e.message ? e.message : '未知错误');
+    tip.textContent = e?.message === '验证服务响应超时' ? '验证服务响应超时，请重试。' : '人机验证暂时无法加载，请检查网络后重试。';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'captcha-retry';
@@ -387,6 +388,7 @@ async function loadCaptcha() {
   }
 }
 function clearCaptcha() {
+  ++captchaReqSeq;
   currentCaptcha = null;
   const container = document.getElementById('authTurnstile');
   if (container) { container.style.display = 'none'; container.innerHTML = ''; }
