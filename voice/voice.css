@@ -1,0 +1,1464 @@
+/* ==========================================================================
+   无畏契约内战房 V5.0 · 独立实时语音系统样式表 (voice/voice.css)
+   视觉规范：延续 VALORANT 电竞战术风 (#0F1923 / #080F16 / #15232E / #1B2C38 / #FF4655 / #55C8EF / #00E5B0)
+   同时完整兼容 .theme-light 浅色靶场战术主题与 1220px / 768px / 480px 响应式断点
+   ========================================================================== */
+
+:root,
+.theme-dark {
+  --vc-bg-page: #0F1923;
+  --vc-bg-deep: #080F16;
+  --vc-bg-panel: #15232E;
+  --vc-bg-panel-2: #1B2C38;
+  --vc-bg-panel-3: #223645;
+  --vc-red: #FF4655;
+  --vc-red-soft: rgba(255, 70, 85, 0.15);
+  --vc-blue: #55C8EF;
+  --vc-blue-soft: rgba(85, 200, 239, 0.15);
+  --vc-speak: #00E5B0;
+  --vc-speak-soft: rgba(0, 229, 176, 0.14);
+  --vc-speak-border: rgba(0, 229, 176, 0.65);
+  --vc-amber: #E8A640;
+  --vc-amber-soft: rgba(232, 166, 64, 0.16);
+  --vc-text: #ECE8E1;
+  --vc-text-sub: #A3B1BC;
+  --vc-text-muted: #6C7F8E;
+  --vc-border: rgba(255, 255, 255, 0.12);
+  --vc-border-strong: rgba(255, 255, 255, 0.24);
+}
+
+.theme-light {
+  --vc-bg-page: #ECE8E1;
+  --vc-bg-deep: #E2DDD4;
+  --vc-bg-panel: #F6F4EF;
+  --vc-bg-panel-2: #FFFFFF;
+  --vc-bg-panel-3: #E8E3DA;
+  --vc-red: #D62F3E;
+  --vc-red-soft: rgba(214, 47, 62, 0.11);
+  --vc-blue: #1677B8;
+  --vc-blue-soft: rgba(22, 119, 184, 0.12);
+  --vc-speak: #009E7A;
+  --vc-speak-soft: rgba(0, 158, 122, 0.12);
+  --vc-speak-border: rgba(0, 158, 122, 0.65);
+  --vc-amber: #B4690E;
+  --vc-amber-soft: rgba(180, 105, 14, 0.13);
+  --vc-text: #0F1923;
+  --vc-text-sub: #435260;
+  --vc-text-muted: #6A7A88;
+  --vc-border: rgba(15, 25, 35, 0.14);
+  --vc-border-strong: rgba(15, 25, 35, 0.28);
+}
+
+/* ==========================================================================
+   一、桌面端房间主战区 + 右侧 300px 可折叠语音中心三栏协同布局
+   ========================================================================== */
+.vc-room-shell {
+  width: 100%;
+  display: block;
+}
+
+.vc-room-shell.has-active-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 304px;
+  gap: 18px;
+  align-items: start;
+}
+
+.vc-room-shell.has-active-room.is-voice-collapsed {
+  grid-template-columns: minmax(0, 1fr) 46px;
+}
+
+.vc-room-main-col {
+  min-width: 0;
+  width: 100%;
+}
+
+/* 右侧语音中心容器 */
+.vc-sidebar-mount {
+  display: none;
+  position: sticky;
+  top: calc(var(--nav-h, 68px) + 16px);
+  width: 304px;
+  z-index: 40;
+}
+
+.vc-room-shell.has-active-room .vc-sidebar-mount {
+  display: block;
+}
+
+.vc-room-shell.has-active-room.is-voice-collapsed .vc-sidebar-mount {
+  width: 46px;
+}
+
+/* 折叠后的竖向迷你战术柱 */
+.vc-collapsed-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 6px;
+  background: var(--vc-bg-panel);
+  border: 1px solid var(--vc-border);
+  border-top: 3px solid var(--vc-red);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.vc-collapsed-rail:hover {
+  border-color: var(--vc-speak);
+  background: var(--vc-bg-panel-2);
+}
+
+.vc-collapsed-rail.is-connected {
+  border-top-color: var(--vc-speak);
+}
+
+.vc-rail-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--vc-text);
+  border: 1px solid var(--vc-border);
+  background: var(--vc-bg-deep);
+}
+
+.vc-rail-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.vc-rail-label {
+  writing-mode: vertical-rl;
+  letter-spacing: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--vc-text-sub);
+}
+
+.vc-rail-count {
+  font-family: var(--font-tech, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 6px;
+  background: var(--vc-bg-deep);
+  color: var(--vc-speak);
+  border: 1px solid var(--vc-border);
+}
+
+/* ==========================================================================
+   二、语音中心主面板（280~320px）
+   ========================================================================== */
+.vc-panel {
+  position: relative;
+  background: var(--vc-bg-panel);
+  border: 1px solid var(--vc-border);
+  border-top: 3px solid var(--vc-red);
+  color: var(--vc-text);
+  display: flex;
+  flex-direction: column;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+
+.vc-panel.is-connected {
+  border-top-color: var(--vc-speak);
+}
+
+.vc-panel.is-team-a {
+  border-top-color: var(--vc-red);
+}
+
+.vc-panel.is-team-b {
+  border-top-color: var(--vc-blue);
+}
+
+/* 顶部标题栏 */
+.vc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: var(--vc-bg-deep);
+  border-bottom: 1px solid var(--vc-border);
+  gap: 8px;
+}
+
+.vc-head-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vc-kicker-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vc-kicker {
+  font-family: var(--font-tech, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: var(--vc-text-muted);
+}
+
+.vc-mode-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  letter-spacing: 0.5px;
+  border: 1px solid currentColor;
+}
+
+.vc-mode-pill.is-mock {
+  color: var(--vc-amber);
+  background: var(--vc-amber-soft);
+}
+
+.vc-mode-pill.is-live {
+  color: var(--vc-speak);
+  background: var(--vc-speak-soft);
+}
+
+.vc-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--vc-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vc-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.vc-icon-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vc-bg-panel-2);
+  border: 1px solid var(--vc-border);
+  color: var(--vc-text-sub);
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.vc-icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.vc-icon-btn:hover:not(:disabled) {
+  color: var(--vc-text);
+  border-color: var(--vc-border-strong);
+  background: var(--vc-bg-panel-3);
+}
+
+.vc-icon-btn.is-danger-active {
+  background: var(--vc-red-soft);
+  border-color: var(--vc-red);
+  color: var(--vc-red);
+}
+
+.vc-icon-btn.is-speak-active {
+  background: var(--vc-speak-soft);
+  border-color: var(--vc-speak);
+  color: var(--vc-speak);
+}
+
+/* 预警与异常横幅 */
+.vc-alert-strip {
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  border-bottom: 1px solid var(--vc-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vc-alert-strip.is-warn {
+  background: var(--vc-amber-soft);
+  color: var(--vc-amber);
+  border-left: 3px solid var(--vc-amber);
+}
+
+.vc-alert-strip.is-error {
+  background: var(--vc-red-soft);
+  color: var(--vc-red);
+  border-left: 3px solid var(--vc-red);
+}
+
+.vc-alert-strip.is-info {
+  background: var(--vc-blue-soft);
+  color: var(--vc-blue);
+  border-left: 3px solid var(--vc-blue);
+}
+
+.vc-alert-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 当前频道与连接状态卡片 */
+.vc-channel-card {
+  padding: 12px 14px;
+  background: var(--vc-bg-panel-2);
+  border-bottom: 1px solid var(--vc-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vc-channel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vc-conn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--vc-text-sub);
+}
+
+.vc-conn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vc-text-muted);
+}
+
+.vc-conn-badge.state-connected {
+  color: var(--vc-speak);
+}
+.vc-conn-badge.state-connected .vc-conn-dot {
+  background: var(--vc-speak);
+  box-shadow: 0 0 8px var(--vc-speak);
+}
+
+.vc-conn-badge.state-connecting,
+.vc-conn-badge.state-switching,
+.vc-conn-badge.state-reconnecting {
+  color: var(--vc-amber);
+}
+.vc-conn-badge.state-connecting .vc-conn-dot,
+.vc-conn-badge.state-switching .vc-conn-dot,
+.vc-conn-badge.state-reconnecting .vc-conn-dot {
+  background: var(--vc-amber);
+}
+
+.vc-conn-badge.state-error {
+  color: var(--vc-red);
+}
+.vc-conn-badge.state-error .vc-conn-dot {
+  background: var(--vc-red);
+}
+
+.vc-net-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-tech, monospace);
+  font-size: 12px;
+  color: var(--vc-text-sub);
+}
+
+.vc-net-mini svg {
+  width: 13px;
+  height: 13px;
+}
+
+.vc-channel-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  background: var(--vc-bg-deep);
+  border: 1px solid var(--vc-border);
+  border-left: 3px solid var(--vc-speak);
+}
+
+.vc-channel-box.ch-team-a {
+  border-left-color: var(--vc-red);
+}
+
+.vc-channel-box.ch-team-b {
+  border-left-color: var(--vc-blue);
+}
+
+.vc-channel-box.ch-offline {
+  border-left-color: var(--vc-text-muted);
+}
+
+.vc-ch-code {
+  font-family: var(--font-tech, monospace);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--vc-text);
+}
+
+.vc-ch-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--vc-text-sub);
+}
+
+/* 核心个人操作区（加入/退出 + 麦克风 + 耳机 + 设置） */
+.vc-self-controls {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--vc-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vc-join-btn {
+  width: 100%;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--vc-red);
+  color: #FFFFFF;
+  border: 1px solid var(--vc-red);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  transition: background 150ms ease, transform 120ms ease;
+}
+
+.vc-join-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.vc-join-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.vc-join-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.vc-join-btn.is-leave {
+  background: transparent;
+  color: var(--vc-red);
+  border-color: rgba(255, 70, 85, 0.55);
+}
+
+.vc-join-btn.is-leave:hover:not(:disabled) {
+  background: var(--vc-red);
+  color: #FFFFFF;
+}
+
+.vc-media-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.vc-ctrl-btn {
+  height: 36px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--vc-bg-panel-2);
+  border: 1px solid var(--vc-border);
+  color: var(--vc-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.vc-ctrl-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.vc-ctrl-btn:hover:not(:disabled) {
+  border-color: var(--vc-border-strong);
+  background: var(--vc-bg-panel-3);
+}
+
+.vc-ctrl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.vc-ctrl-btn.is-active-good {
+  border-color: var(--vc-speak-border);
+  color: var(--vc-speak);
+  background: var(--vc-speak-soft);
+}
+
+.vc-ctrl-btn.is-muted-danger {
+  border-color: rgba(255, 70, 85, 0.55);
+  color: var(--vc-red);
+  background: var(--vc-red-soft);
+}
+
+.vc-mic-mode-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--vc-text-sub);
+  padding-top: 2px;
+}
+
+.vc-ptt-pill {
+  padding: 1px 6px;
+  font-family: var(--font-tech, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--vc-border-strong);
+  background: var(--vc-bg-deep);
+  color: var(--vc-text);
+}
+
+.vc-ptt-pill.is-pressing {
+  border-color: var(--vc-speak);
+  color: var(--vc-speak);
+  background: var(--vc-speak-soft);
+}
+
+/* 成员列表与独立音量调节 */
+.vc-members-sec {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--vc-border);
+}
+
+.vc-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: var(--vc-text-sub);
+}
+
+.vc-member-item {
+  padding: 7px 9px;
+  background: var(--vc-bg-panel-2);
+  border: 1px solid var(--vc-border);
+  border-left: 2px solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.vc-member-item.team-a {
+  border-left-color: var(--vc-red);
+}
+
+.vc-member-item.team-b {
+  border-left-color: var(--vc-blue);
+}
+
+.vc-member-item.is-speaking {
+  border-color: var(--vc-speak-border);
+  border-left-color: var(--vc-speak);
+  background: linear-gradient(90deg, var(--vc-speak-soft), transparent 85%);
+}
+
+.vc-member-item.is-offline {
+  opacity: 0.62;
+}
+
+.vc-member-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.vc-member-who {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vc-avatar {
+  width: 24px;
+  height: 24px;
+  background: var(--vc-bg-deep);
+  border: 1.5px solid var(--vc-border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-en, sans-serif);
+  font-size: 13px;
+  color: var(--vc-text);
+  flex-shrink: 0;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.vc-member-item.is-speaking .vc-avatar {
+  border-color: var(--vc-speak);
+  box-shadow: 0 0 0 2px rgba(0, 229, 176, 0.25);
+  color: var(--vc-speak);
+}
+
+.vc-member-name-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.vc-member-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.vc-member-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--vc-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vc-ch-mini-tag {
+  font-family: var(--font-tech, monospace);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border: 1px solid var(--vc-border);
+  background: var(--vc-bg-deep);
+  color: var(--vc-text-sub);
+  flex-shrink: 0;
+}
+
+.vc-ch-mini-tag.is-a {
+  color: var(--vc-red);
+  border-color: rgba(255, 70, 85, 0.4);
+}
+
+.vc-ch-mini-tag.is-b {
+  color: var(--vc-blue);
+  border-color: rgba(85, 200, 239, 0.4);
+}
+
+.vc-member-sub {
+  font-size: 11px;
+  color: var(--vc-text-muted);
+}
+
+/* 6 态麦克风指示器 + 真实音量动态三柱波形 */
+.vc-state-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.vc-state-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vc-state-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.vc-state-offline { color: var(--vc-text-muted); }
+.vc-state-idle { color: var(--vc-text-sub); }
+.vc-state-speaking { color: var(--vc-speak); }
+.vc-state-self_muted { color: var(--vc-red); }
+.vc-state-host_muted { color: var(--vc-red); }
+.vc-state-warning { color: var(--vc-amber); }
+
+/* 真实音量驱动的三柱声波（由 JS 传入 --vc-level: 0~100，禁止随机假动画） */
+.vc-wave-bars {
+  --vc-level: 0;
+  display: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+  width: 13px;
+}
+
+.vc-wave-bars.is-active {
+  display: inline-flex;
+}
+
+.vc-wave-bars span {
+  width: 2.5px;
+  background: var(--vc-speak);
+  transition: height 110ms linear;
+}
+
+.vc-wave-bars span:nth-child(1) {
+  height: calc(3px + (var(--vc-level) * 0.07px));
+}
+.vc-wave-bars span:nth-child(2) {
+  height: calc(4px + (var(--vc-level) * 0.09px));
+}
+.vc-wave-bars span:nth-child(3) {
+  height: calc(3px + (var(--vc-level) * 0.06px));
+}
+
+/* 单人独立音量条与房主快捷管控行 */
+.vc-member-vol-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vc-mini-op-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vc-bg-deep);
+  border: 1px solid var(--vc-border);
+  color: var(--vc-text-sub);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.vc-mini-op-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.vc-mini-op-btn:hover {
+  color: var(--vc-text);
+  border-color: var(--vc-border-strong);
+}
+
+.vc-mini-op-btn.is-muted {
+  color: var(--vc-red);
+  border-color: rgba(255, 70, 85, 0.5);
+  background: var(--vc-red-soft);
+}
+
+.vc-vol-slider {
+  flex: 1;
+  height: 4px;
+  accent-color: var(--vc-speak);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.vc-vol-pct {
+  width: 36px;
+  text-align: right;
+  font-family: var(--font-tech, monospace);
+  font-size: 11.5px;
+  color: var(--vc-text-sub);
+  flex-shrink: 0;
+}
+
+/* 房主语音控制专区 */
+.vc-host-zone {
+  padding: 12px 14px;
+  background: var(--vc-bg-deep);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.vc-host-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.vc-host-btn {
+  min-height: 32px;
+  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--vc-bg-panel);
+  border: 1px solid var(--vc-border);
+  color: var(--vc-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.vc-host-btn svg {
+  width: 13.5px;
+  height: 13.5px;
+  flex-shrink: 0;
+}
+
+.vc-host-btn:hover:not(:disabled) {
+  border-color: var(--vc-border-strong);
+  background: var(--vc-bg-panel-2);
+}
+
+.vc-host-btn.is-primary {
+  grid-column: 1 / -1;
+  min-height: 36px;
+  border-color: rgba(85, 200, 239, 0.5);
+  background: var(--vc-blue-soft);
+  color: var(--vc-blue);
+}
+
+.vc-host-btn.is-primary.is-isolated {
+  border-color: var(--vc-speak-border);
+  background: var(--vc-speak-soft);
+  color: var(--vc-speak);
+}
+
+.vc-host-btn.is-danger {
+  color: var(--vc-red);
+  border-color: rgba(255, 70, 85, 0.38);
+}
+
+.vc-host-btn.is-danger:hover:not(:disabled) {
+  background: var(--vc-red);
+  color: #FFFFFF;
+}
+
+.vc-host-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--vc-border);
+}
+
+.vc-check-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--vc-text-sub);
+  cursor: pointer;
+  user-select: none;
+}
+
+.vc-check-item input[type="checkbox"] {
+  accent-color: var(--vc-red);
+  width: 13.5px;
+  height: 13.5px;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   三、分队名单卡片与内鬼名单卡片上的实时讲话同步高亮（第十一节）
+   ========================================================================== */
+.vc-inline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--vc-border);
+  background: var(--vc-bg-deep);
+  font-size: 11px;
+  line-height: 1;
+  vertical-align: middle;
+  flex-shrink: 0;
+  transition: border-color 180ms ease, color 180ms ease, background 180ms ease;
+}
+
+.vc-inline-badge svg {
+  width: 12.5px;
+  height: 12.5px;
+}
+
+.vc-inline-badge.state-speaking {
+  border-color: var(--vc-speak-border);
+  background: var(--vc-speak-soft);
+  color: var(--vc-speak);
+}
+
+.vc-inline-badge.state-idle {
+  color: var(--vc-text-sub);
+}
+
+.vc-inline-badge.state-self_muted,
+.vc-inline-badge.state-host_muted {
+  color: var(--vc-red);
+  border-color: rgba(255, 70, 85, 0.4);
+}
+
+.vc-inline-badge.state-warning {
+  color: var(--vc-amber);
+  border-color: rgba(232, 166, 64, 0.45);
+}
+
+.vc-inline-badge.state-offline {
+  color: var(--vc-text-muted);
+  opacity: 0.72;
+}
+
+/* 正在讲话时：原分队玩家卡片轻微高亮 + 头像青绿边框，停止后平滑恢复 */
+.teamsplit-player-chip.vc-card-speaking,
+.teamsplit-player-row.vc-card-speaking,
+.spy-drag-card.vc-card-speaking,
+.spy-roster-row.vc-card-speaking,
+.spy-team-member.vc-card-speaking {
+  border-color: var(--vc-speak-border) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 229, 176, 0.25), 0 0 14px rgba(0, 229, 176, 0.12);
+  transition: border-color 180ms ease, box-shadow 220ms ease;
+}
+
+.teamsplit-player-row.vc-card-speaking .ts-row-avatar {
+  border: 1.5px solid var(--vc-speak);
+  color: var(--vc-speak);
+  box-shadow: 0 0 8px rgba(0, 229, 176, 0.35);
+}
+
+/* 分队结果页：开始比赛/结束比赛 & 手动换队战术控制条 */
+.vc-match-stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background: var(--vc-bg-deep);
+  border: 1px solid var(--vc-border);
+  border-left: 3px solid var(--vc-blue);
+  flex-wrap: wrap;
+}
+
+.vc-match-stage-bar.is-in-match {
+  border-left-color: var(--vc-speak);
+}
+
+.vc-stage-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vc-stage-kicker {
+  font-family: var(--font-tech, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  color: var(--vc-blue);
+}
+
+.vc-match-stage-bar.is-in-match .vc-stage-kicker {
+  color: var(--vc-speak);
+}
+
+.vc-stage-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--vc-text);
+}
+
+.vc-stage-ops {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vc-swap-btn {
+  padding: 2px 7px;
+  height: 24px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--vc-bg-deep);
+  border: 1px solid var(--vc-border);
+  color: var(--vc-text-sub);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vc-swap-btn svg {
+  width: 11px;
+  height: 11px;
+}
+
+.vc-swap-btn:hover {
+  border-color: var(--vc-blue);
+  color: var(--vc-blue);
+}
+
+.vc-swap-btn.is-selected {
+  border-color: var(--vc-amber);
+  background: var(--vc-amber-soft);
+  color: var(--vc-amber);
+}
+
+/* ==========================================================================
+   四、内鬼模式语音阶段控制条（阶段3比赛 → 阶段4讨论倒计时 → 阶段5匿名投票 → 阶段6揭晓）
+   ========================================================================== */
+.vc-spy-stage-bar {
+  margin: 12px 0 16px;
+  padding: 14px 16px;
+  background: var(--vc-bg-deep);
+  border: 1px solid var(--vc-border);
+  border-left: 3px solid var(--vc-red);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vc-spy-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vc-spy-countdown {
+  font-family: var(--font-tech, monospace);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--vc-amber);
+  padding: 2px 10px;
+  background: var(--vc-amber-soft);
+  border: 1px solid rgba(232, 166, 64, 0.5);
+}
+
+.vc-spy-stage-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vc-spy-vote-box {
+  padding: 12px;
+  background: var(--vc-bg-panel);
+  border: 1px solid var(--vc-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vc-vote-candidates {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vc-vote-chip {
+  padding: 6px 12px;
+  background: var(--vc-bg-panel-2);
+  border: 1px solid var(--vc-border);
+  color: var(--vc-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vc-vote-chip:hover:not(:disabled) {
+  border-color: var(--vc-red);
+}
+
+.vc-vote-chip.is-voted {
+  background: var(--vc-red-soft);
+  border-color: var(--vc-red);
+  color: var(--vc-red);
+}
+
+/* ==========================================================================
+   五、语音设置独立弹窗 & 管理员费用白名单控制台弹窗
+   ========================================================================== */
+.vc-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10020;
+  background: rgba(5, 10, 15, 0.82);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.vc-modal-overlay.is-open {
+  display: flex;
+}
+
+.vc-modal-card {
+  width: 100%;
+  max-width: 680px;
+  max-height: 88vh;
+  background: var(--vc-bg-panel);
+  border: 1px solid var(--vc-border-strong);
+  border-top: 3px solid var(--vc-red);
+  color: var(--vc-text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.vc-modal-card.is-wide {
+  max-width: 820px;
+}
+
+.vc-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: var(--vc-bg-deep);
+  border-bottom: 1px solid var(--vc-border);
+}
+
+.vc-modal-tabs {
+  display: flex;
+  background: var(--vc-bg-deep);
+  border-bottom: 1px solid var(--vc-border);
+  overflow-x: auto;
+}
+
+.vc-modal-tab {
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--vc-text-sub);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vc-modal-tab.active {
+  color: var(--vc-text);
+  border-bottom-color: var(--vc-red);
+  background: var(--vc-bg-panel);
+}
+
+.vc-modal-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vc-field-group {
+  padding: 14px;
+  background: var(--vc-bg-panel-2);
+  border: 1px solid var(--vc-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vc-field-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--vc-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vc-field-desc {
+  font-size: 12px;
+  color: var(--vc-text-sub);
+  line-height: 1.5;
+}
+
+.vc-select,
+.vc-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  background: var(--vc-bg-deep);
+  border: 1px solid var(--vc-border-strong);
+  color: var(--vc-text);
+  font-size: 13.5px;
+  outline: none;
+}
+
+.vc-select:focus,
+.vc-input:focus {
+  border-color: var(--vc-red);
+}
+
+.vc-level-meter {
+  width: 100%;
+  height: 10px;
+  background: var(--vc-bg-deep);
+  border: 1px solid var(--vc-border);
+  position: relative;
+  overflow: hidden;
+}
+
+.vc-level-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--vc-speak), #55C8EF 75%, #FF4655 100%);
+  transition: width 90ms linear;
+}
+
+.vc-level-threshold-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--vc-amber);
+}
+
+/* 管理员费用指标网格 */
+.vc-quota-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vc-quota-stat {
+  padding: 12px;
+  background: var(--vc-bg-deep);
+  border: 1px solid var(--vc-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vc-quota-k {
+  font-size: 11.5px;
+  color: var(--vc-text-sub);
+}
+
+.vc-quota-v {
+  font-family: var(--font-tech, monospace);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--vc-text);
+}
+
+.vc-quota-v.is-good { color: var(--vc-speak); }
+.vc-quota-v.is-warn { color: var(--vc-amber); }
+.vc-quota-v.is-danger { color: var(--vc-red); }
+
+.vc-progress-bar {
+  width: 100%;
+  height: 12px;
+  background: var(--vc-bg-deep);
+  border: 1px solid var(--vc-border);
+  overflow: hidden;
+}
+
+.vc-progress-fill {
+  height: 100%;
+  background: var(--vc-speak);
+  transition: width 240ms ease;
+}
+
+.vc-progress-fill.level-warning { background: var(--vc-amber); }
+.vc-progress-fill.level-critical,
+.vc-progress-fill.level-hard_stop { background: var(--vc-red); }
+
+.vc-whitelist-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.vc-whitelist-table th,
+.vc-whitelist-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--vc-border);
+  text-align: left;
+}
+
+.vc-whitelist-table th {
+  color: var(--vc-text-muted);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   六、窄屏抽屉 & 移动端底部常驻语音控制条（第十节 + 第十九节）
+   ========================================================================== */
+.vc-bottom-bar {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 980;
+  background: var(--vc-bg-deep);
+  border-top: 2px solid var(--vc-red);
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.vc-bottom-bar.is-connected {
+  border-top-color: var(--vc-speak);
+}
+
+.vc-bottom-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vc-bottom-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.vc-bottom-ch {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--vc-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vc-bottom-speaker {
+  font-size: 11px;
+  color: var(--vc-speak);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vc-bottom-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.vc-drawer-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 990;
+  background: rgba(5, 10, 15, 0.68);
+}
+
+/* <= 1220px：为保护 5V5 分队特工选择器不被挤压，右侧语音中心自动转为抽屉 + 底部常驻迷你控制条 */
+@media (max-width: 1220px) {
+  .vc-room-shell.has-active-room,
+  .vc-room-shell.has-active-room.is-voice-collapsed {
+    display: block;
+  }
+
+  .vc-room-shell.has-active-room {
+    padding-bottom: 64px;
+  }
+
+  .vc-sidebar-mount {
+    position: fixed;
+    top: var(--nav-h, 68px);
+    right: 0;
+    bottom: 0;
+    width: min(320px, 90vw) !important;
+    z-index: 995;
+    background: var(--vc-bg-panel);
+    transform: translateX(104%);
+    transition: transform 220ms ease;
+    overflow-y: auto;
+  }
+
+  .vc-sidebar-mount.is-drawer-open {
+    display: block;
+    transform: translateX(0);
+  }
+
+  .vc-drawer-backdrop.is-open {
+    display: block;
+  }
+
+  .vc-bottom-bar.has-active-room {
+    display: block;
+  }
+}
+
+@media (max-width: 640px) {
+  .vc-quota-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vc-modal-card {
+    max-height: 92vh;
+  }
+
+  .vc-modal-body {
+    padding: 14px;
+  }
+}
+
+/* 手机横屏紧凑适配（桌面搁置手机副屏开黑场景） */
+@media (max-height: 520px) and (orientation: landscape) {
+  .vc-bottom-bar {
+    padding: 5px 12px;
+  }
+  .vc-sidebar-mount {
+    top: 0;
+  }
+  .vc-members-sec {
+    max-height: 180px;
+  }
+  .vc-modal-card {
+    max-height: 95vh;
+  }
+  .vc-modal-header {
+    padding: 10px 16px;
+  }
+  .vc-modal-body {
+    padding: 10px 16px;
+  }
+}
+
+/* Keep account controls and the mobile menu reachable after login. */
+@media(max-width:560px){
+ .topbar-brand .brand-text{display:none}
+ .topbar-actions{gap:4px!important;min-width:0}
+ .topbar-actions #sidebarPlayer{gap:4px;padding:2px 4px;min-width:0}
+ #sidebarPlayer .player-info{min-width:0;max-width:62px}
+ #sidebarPlayer .player-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:400px){#sidebarPlayer .player-info{display:none}}

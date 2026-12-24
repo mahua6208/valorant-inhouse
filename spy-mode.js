@@ -189,8 +189,8 @@ function renderBridgeTactics() {
     var ag = p.user_id ? agentsMap[String(p.user_id)] : null;
     var agPill = ag ? '<span class="rt-mini-agent" style="--agent-rc:' + esc(ag.rc || '#ff4655') + ';"><img src="' + esc(RT.getAgentThumbUrl(ag)) + '" alt=""><span>' + esc(ag.cn) + '</span></span>' : '';
     var botBadge = RT.isBotPlayer(p) ? '<span class="rt-bot-badge" translate="no">BOT</span>' : '';
-    return '<div class="spy-team-member" data-pid="' + esc(p.id) + '">' +
-      '<span class="spy-member-left">' + esc(p.name) + botBadge + tag + '</span>' +
+    return '<div class="spy-team-member" data-pid="' + esc(p.id) + '" data-voice-uid="' + esc(String(p.user_id || '')) + '">' +
+      '<span class="spy-member-left">' + esc(p.name) + botBadge + tag + '<span class="js-vc-card-badge-slot"></span></span>' +
       agPill +
     '</div>';
   }
@@ -270,17 +270,18 @@ async function bridgeRollPlayerAgent(userId, teamKey) {
 
 function renderCurrentPhase() {
   renderBridgeTactics();
-  if (!spyState || !spyState.phase) { renderSpyInit(); return; }
+  if (!spyState || !spyState.phase) { renderSpyInit(); syncBridgeVoiceContext('spy_init'); return; }
   lastBridgePhase = spyState.phase;
   switch (spyState.phase) {
-    case 'assigning': renderSpyAssigning(); break;
-    case 'playing': renderSpyPlaying(); break;
-    case 'revealed': renderSpyRevealed(); break;
+    case 'assigning': renderSpyAssigning(); syncBridgeVoiceContext('spy_playing'); break;
+    case 'playing': renderSpyPlaying(); syncBridgeVoiceContext('spy_playing'); break;
+    case 'revealed': renderSpyRevealed(); syncBridgeVoiceContext('spy_revealed'); break;
     default:
       // 历史缺陷：非预期 phase 静默回未开始页、无任何日志，线上排查困难
       // （V4.6.1 修的桥接 is_spy 静默死亡同属这一类，诊断成本极高）。
       console.warn('[spy] 未知 phase，回退到初始页：', spyState.phase);
       renderSpyInit();
+      syncBridgeVoiceContext('spy_init');
   }
 }
 
@@ -831,9 +832,9 @@ function renderSpyLobby() {
           '</div>';
       }
 
-      return '<div class="spy-drag-card spy-drag-card-assign' + (isSelf ? ' is-self' : '') + (isRef ? ' is-referee' : '') + (isMobile ? ' spy-drag-card-mobile' : '') + '" draggable="' + (host && !isMobile ? 'true' : 'false') + '" data-name="' + esc(p.name) + '" ondragstart="dragStart(event)">' +
+      return '<div class="spy-drag-card spy-drag-card-assign' + (isSelf ? ' is-self' : '') + (isRef ? ' is-referee' : '') + (isMobile ? ' spy-drag-card-mobile' : '') + '" draggable="' + (host && !isMobile ? 'true' : 'false') + '" data-name="' + esc(p.name) + '" data-voice-uid="' + esc(uid) + '" ondragstart="dragStart(event)">' +
         '<div class="spy-card-top-row">' +
-          '<span class="spy-drag-name' + nameExtra + '>' + esc(p.name) + hostTag + refTag + selfTag + botTag + rankTag + '</span>' +
+          '<span class="spy-drag-name' + nameExtra + '>' + esc(p.name) + hostTag + refTag + selfTag + botTag + rankTag + '<span class="js-vc-card-badge-slot"></span></span>' +
           actions +
         '</div>' +
         tacticsRow +
@@ -885,8 +886,10 @@ function renderSpyLobby() {
         : '<div class="spy-sub-tip" style="margin-top:16px;">等待房主分配双方阵营并开始...</div>') +
       '<div style="text-align:center;margin-top:14px;"><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button></div>' +
       '</div>';
+    syncLobbyVoiceContext();
   } else {
     renderLobbyGameView();
+    syncLobbyVoiceContext();
   }
 }
 
@@ -1004,6 +1007,7 @@ function renderLobbyGameView() {
     el.innerHTML = codeHtml +
       '<div class="spy-setup-card spy-dossier-shell spy-reveal-card">' +
       mapBannerRevealed +
+      '<div class="js-vc-spy-stage-mount"></div>' +
       '<div class="spy-kicker">DECLASSIFIED // RESULT</div><div class="spy-reveal-title">全员身份已解密</div>' +
       (refSum && refSum.referee_name ? '<div class="spy-reveal-ref-banner">本局裁判 / OB：<strong>' + esc(refSum.referee_name) + '</strong>（仅局内即时惩罚，赛后仅揭晓身份）</div>' : '') +
       '<div class="spy-reveal-teams">' +
@@ -1060,9 +1064,9 @@ function renderLobbyGameView() {
       var ag = uid ? agentsMap[uid] : null;
       var canPick = !!uid && (host || isSelf);
       var botTag = (RT && RT.isBotPlayer(p)) ? '<span class="rt-bot-badge" translate="no">BOT</span>' : '';
-      return '<div class="spy-roster-row' + (isSelf ? ' is-self' : '') + '">' +
+      return '<div class="spy-roster-row' + (isSelf ? ' is-self' : '') + '" data-voice-uid="' + esc(uid) + '">' +
         '<div class="spy-roster-who">' +
-          '<span class="spy-roster-name">' + esc(p.name) + (isSelf ? '<span class="rt-self-badge">我</span>' : '') + botTag + '</span>' +
+          '<span class="spy-roster-name">' + esc(p.name) + (isSelf ? '<span class="rt-self-badge">我</span>' : '') + botTag + '<span class="js-vc-card-badge-slot"></span></span>' +
           rankTagOf(p.name) +
         '</div>' +
         '<div class="spy-roster-right">' +
@@ -1196,6 +1200,7 @@ function renderLobbyGameView() {
 
       el.innerHTML = codeHtml +
         mapBannerPlaying +
+        '<div class="js-vc-spy-stage-mount"></div>' +
         announcementsHtml +
         '<div class="spy-setup-card spy-dossier-shell spy-referee-console">' +
           '<div class="ref-console-head">' +
@@ -1251,6 +1256,7 @@ function renderLobbyGameView() {
 
     el.innerHTML = codeHtml +
       mapBannerPlaying +
+      '<div class="js-vc-spy-stage-mount"></div>' +
       announcementsHtml +
       '<div class="spy-card-main">' +
       '<div class="spy-setup-card spy-dossier-shell spy-identity-dossier' + (isSpy ? ' is-impostor' : ' is-agent') + '">' +
@@ -1734,6 +1740,9 @@ async function leaveLobbyRoom() {
   if (lobbyChannel) { lobbyChannel.unsubscribe(); lobbyChannel = null; }
   lobbyRoomCode = null; lobbyState = null; myIdentity = null;
   refereeStreamShield = false;
+  if (window.voiceManager && typeof window.voiceManager.unbindRoomContext === 'function') {
+    window.voiceManager.unbindRoomContext();
+  }
   backToSpyEntry();
 }
 
@@ -1836,4 +1845,55 @@ window.resetSpyIdentity = function() {
   spyTeamA = []; spyTeamB = []; spyState = null;
   lobbyRoomCode = null; lobbyState = null;
   myIdentity = null;
+  if (window.voiceManager && typeof window.voiceManager.unbindRoomContext === 'function') {
+    window.voiceManager.unbindRoomContext();
+  }
 };
+
+// ========== V5.0 语音联动：桥接内鬼与独立内鬼房间同步 ==========
+function syncBridgeVoiceContext(sitePhase) {
+  if (!window.voiceManager || typeof window.voiceManager.bindRoomContext !== 'function') return;
+  if (!spyRoomCode) return;
+  window.voiceManager.bindRoomContext({
+    source: 'teamsplit_spy',
+    roomCode: spyRoomCode,
+    hostUserId: spyHostUserId,
+    userId: spyUserId || (window._currentUser && window._currentUser.id) || null,
+    userName: window._currentUserDisplayName || '玩家',
+    players: [],
+    teamA: spyTeamA,
+    teamB: spyTeamB,
+    sitePhase: sitePhase || 'spy_init'
+  });
+  if (window.voiceUI && typeof window.voiceUI.syncExternalPlayerCards === 'function') {
+    window.voiceUI.syncExternalPlayerCards(window.voiceManager.getStateSnapshot());
+  }
+}
+
+function syncLobbyVoiceContext() {
+  if (!window.voiceManager || typeof window.voiceManager.bindRoomContext !== 'function') return;
+  if (!lobbyRoomCode || !lobbyState) {
+    window.voiceManager.unbindRoomContext();
+    return;
+  }
+  var phase = lobbyState.phase || 'lobby';
+  var mappedSitePhase = 'waiting';
+  if (phase === 'playing') mappedSitePhase = 'spy_playing';
+  else if (phase === 'revealed') mappedSitePhase = 'spy_revealed';
+  else if (phase === 'closed' || phase === 'done') mappedSitePhase = 'closed';
+
+  window.voiceManager.bindRoomContext({
+    source: 'spy_lobby',
+    roomCode: lobbyRoomCode,
+    hostUserId: lobbyState.host_user_id || null,
+    userId: (window._currentUser && window._currentUser.id) || null,
+    userName: window._currentUserDisplayName || '玩家',
+    players: lobbyState.players || [],
+    teamA: [],
+    teamB: [],
+    sitePhase: mappedSitePhase
+  });
+  if (window.voiceUI && typeof window.voiceUI.renderAll === 'function') {
+    window.voiceUI.renderAll(window.voiceManager.getStateSnapshot());
+  }
+}

@@ -255,6 +255,9 @@ function syncCurrentUser() {
   window._currentUserRank = userRank(currentUser);
   // 登录后隐藏侧边栏锁图标
   document.querySelectorAll('.nav-lock').forEach(function(el) { el.style.display = currentUser ? 'none' : ''; });
+  if (window.voiceManager && typeof window.voiceManager._emitState === 'function') {
+    try { window.voiceManager._emitState(); } catch (e) {}
+  }
 }
 
 // ========== 统一身份清理（架构项）==========
@@ -266,6 +269,9 @@ function syncCurrentUser() {
 
 // 广播登出/身份失效给所有业务模块
 function broadcastIdentityReset() {
+  if (window.voiceManager && typeof window.voiceManager.unbindRoomContext === 'function') {
+    try { window.voiceManager.unbindRoomContext(); } catch (e) {}
+  }
   if (typeof window.cleanupTeamSplitChannel === 'function') {
     try { window.cleanupTeamSplitChannel(); } catch (e) {}
   }

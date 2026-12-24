@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://media.valorant-api.com">
 
-<title>无畏契约 · 战术工具集 · V4.8.3</title>
+<title>无畏契约 · 战术工具集 · V5.0.0</title>
 
 <!-- 首屏同步主题：默认深色电竞风，遵循用户手动切换记录 -->
 <script>
@@ -41,6 +41,7 @@
   body { min-height: 100vh; overflow-x: hidden; font-family: 'Noto Sans SC', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 </style>
 <link rel="stylesheet" href="styles.css?v=50">
+<link rel="stylesheet" href="voice/voice.css?v=1">
 </head>
 <body>
 <a href="#mainArea" class="skip-link">跳转到主内容</a>
@@ -187,7 +188,7 @@
     </li>
   </ul>
   <div class="drawer-footer">
-    <span class="drawer-ver">BUILD V4.8.3</span>
+    <span class="drawer-ver">BUILD V5.0.0</span>
     <div class="drawer-footer-links">
       <button type="button" class="drawer-link drawer-donate-btn" onclick="closeNavDrawer();openDonateModal()">赞赏支持</button>
       <a class="drawer-link" href="https://github.com/mahua6208/valorant-inhouse/issues/new" target="_blank" rel="noreferrer">问题反馈</a>
@@ -638,6 +639,7 @@
             <button type="button" class="btn-spin btn-tac btn-tac-secondary teamsplit-primary-btn" id="btnDoSplitRandom" onclick="doSplit('random')" disabled>完全随机分队</button>
           </div>
           <button type="button" class="btn-tac-ghost-sm teamsplit-secondary-btn" onclick="leaveRoom()">离开房间</button>
+          <button type="button" class="btn-tac-ghost-sm teamsplit-secondary-btn" id="btnDissolveLobbyRoom" onclick="dissolveTeamSplitRoom()" style="display:none;color:var(--accent);">解散房间（关闭全房语音）</button>
         </div>
       </div>
 
@@ -652,6 +654,7 @@
         </div>
 
         <div id="tsResultMapBox" class="rt-section-gap"></div>
+        <div id="tsVoiceMatchStageMount"></div>
         <div id="tsGlobalTacticsBar" class="rt-global-bar" style="display:none;"></div>
 
         <div class="teamsplit-teams">
@@ -680,6 +683,7 @@
           <button type="button" class="btn-tac btn-tac-ghost" id="btnResetSplit" onclick="resetSplit()">重新分队</button>
           <button type="button" class="btn-spy-mode btn-tac" id="btnOpenSpy" onclick="openSpyMode()">开启内鬼模式</button>
           <button type="button" class="btn-tac-ghost-sm teamsplit-secondary-btn" onclick="leaveRoom()">离开房间</button>
+          <button type="button" class="btn-tac-ghost-sm teamsplit-secondary-btn" id="btnDissolveRoom" onclick="dissolveTeamSplitRoom()" style="display:none;color:var(--accent);">解散房间</button>
         </div>
       </div>
 
@@ -733,6 +737,7 @@
 
         <!-- 4.3 游戏中个人密令 -->
         <div id="spyPlaying" style="display:none;">
+          <div class="js-vc-spy-stage-mount"></div>
           <div class="spy-playing-layout">
             <div class="spy-card spy-card-normal" id="spyNormalPanel">
               <div class="spy-card-stamp">AGENT CLEARANCE</div>
@@ -776,6 +781,7 @@
 
         <!-- 4.4 赛后揭晓 -->
         <div id="spyRevealed" style="display:none;">
+          <div class="js-vc-spy-stage-mount"></div>
           <div class="spy-reveal-card">
             <div class="spy-kicker">DECLASSIFIED // RESULT</div>
             <div class="spy-reveal-title">内鬼身份已解密</div>
@@ -902,7 +908,7 @@
     <div class="footer-left">
       <span class="footer-brand">VALORANT INHOUSE TACTICAL TOOLKIT</span>
       <span class="footer-sep">/</span>
-      <span class="footer-ver">V4.8.3</span>
+      <span class="footer-ver">V5.0.0</span>
     </div>
     <div class="footer-right">
       <button type="button" class="footer-donate-btn" onclick="openDonateModal()">赞赏支持</button>
@@ -1057,10 +1063,11 @@
 </div>
 
 <script src="app-data.js?v=21"></script>
-<script src="room-tactics.js?v=2"></script>
-<script type="module" src="auth.js?v=41"></script>
-<script type="module" src="teamsplit.js?v=45"></script>
-<script type="module" src="spy-mode.js?v=47"></script>
-<script defer src="app.js?v=50"></script>
+<script src="room-tactics.js?v=3"></script>
+<script type="module" src="auth.js?v=42"></script>
+<script type="module" src="teamsplit.js?v=46"></script>
+<script type="module" src="spy-mode.js?v=48"></script>
+<script type="module" src="voice/voice-ui.js?v=1"></script>
+<script defer src="app.js?v=52"></script>
 </body>
 </html>

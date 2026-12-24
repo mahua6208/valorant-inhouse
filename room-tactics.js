@@ -44,8 +44,8 @@
     { value: 9, name: '赋能' }
   ];
 
-  const MAP_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'%3E%3Crect width='320' height='180' fill='%2315232E'/%3E%3Cpath d='M0 90h320M160 0v180' stroke='%23ffffff' stroke-opacity='.07'/%3E%3Crect x='136' y='66' width='48' height='48' fill='none' stroke='%23FF4655' stroke-opacity='.45' stroke-width='2'/%3E%3C/svg%3E";
-  const AGENT_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' fill='%2315232E'/%3E%3Ccircle cx='48' cy='38' r='16' fill='%232A3C4C'/%3E%3Cpath d='M22 84c3-16 14-24 26-24s23 8 26 24' fill='%232A3C4C'/%3E%3C/svg%3E";
+  const MAP_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 320 180%27%3E%3Crect width=%27320%27 height=%27180%27 fill=%27%2315232E%27/%3E%3Cpath d=%27M0 90h320M160 0v180%27 stroke=%27%23ffffff%27 stroke-opacity=%27.07%27/%3E%3Crect x=%27136%27 y=%2766%27 width=%2748%27 height=%2748%27 fill=%27none%27 stroke=%27%23FF4655%27 stroke-opacity=%27.45%27 stroke-width=%272%27/%3E%3C/svg%3E";
+  const AGENT_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 96 96%27%3E%3Crect width=%2796%27 height=%2796%27 fill=%27%2315232E%27/%3E%3Ccircle cx=%2748%27 cy=%2738%27 r=%2716%27 fill=%27%232A3C4C%27/%3E%3Cpath d=%27M22 84c3-16 14-24 26-24s23 8 26 24%27 fill=%27%232A3C4C%27/%3E%3C/svg%3E";
 
   // 本地 UI 状态（防止 Realtime 刷新冲掉用户的下拉选择与 Ban 图面板展开态）
   const poolPrefs = new Map();
