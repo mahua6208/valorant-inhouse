@@ -40,7 +40,7 @@ class VoiceUIController {
 
     this._adminOpen = false;
     this._adminTab = 'quota'; // 'quota' | 'whitelist' | 'sessions' | 'sandbox'
-    this._adminData = { users: [], activeSessions: [], loading: false };
+    this._adminData = { users: [], activeSessions: [], loading: false, error: '' };
 
     this._cachedDevices = { microphones: [], speakers: [], speakerSwitchSupported: false };
     this._wasteAlert = null;
@@ -1399,25 +1399,33 @@ class VoiceUIController {
 
   async _loadAdminDashboardData() {
     this._adminData.loading = true;
+    this._adminData.error = '';
     this._renderAdminModal(voiceManager.getStateSnapshot());
     try {
       const sb = await window._getSupabase();
       if (sb) {
         await voicePermissions.refreshFromSupabase(sb);
-        const [usageRes, listRes] = await Promise.all([
-          sb.rpc('voice_get_usage_overview').catch(() => ({ data: null })),
-          sb.rpc('voice_admin_list_dashboard').catch(() => ({ data: null }))
-        ]);
+        // PostgrestBuilder 为 thenable（仅有 .then 无 .catch），需用 Promise.resolve 包装；
+        // 且顺序调用可避免两个 RPC 同时执行 voice_reconcile_usage() 竞争更新月/日统计行。
+        const usageRes = await Promise.resolve(sb.rpc('voice_get_usage_overview'))
+          .catch((err) => ({ data: null, error: err }));
         if (usageRes && usageRes.data) {
           voiceUsage.applyServerUsageSnapshot(usageRes.data);
         }
+        const listRes = await Promise.resolve(sb.rpc('voice_admin_list_dashboard'))
+          .catch((err) => ({ data: null, error: err }));
         if (listRes && listRes.data) {
           this._adminData.users = listRes.data.users || [];
           this._adminData.activeSessions = listRes.data.active_sessions || [];
+        } else if (listRes && listRes.error) {
+          this._adminData.error = listRes.error.message || '加载注册用户列表失败';
         }
       }
-    } catch (e) {}
-    this._adminData.loading = false;
+    } catch (e) {
+      this._adminData.error = (e && e.message) || '加载管理数据异常';
+    } finally {
+      this._adminData.loading = false;
+    }
   }
 
   async adminSaveQuotaSettings() {
@@ -1463,7 +1471,10 @@ class VoiceUIController {
     if (!window.confirm('【高危确认】确定一键关闭全站语音功能并强制终止所有活跃语音会话吗？')) return;
     try {
       const sb = await window._getSupabase();
-      await sb.rpc('voice_admin_update_settings', { p_patch: { service_enabled: false } }).catch(() => {});
+      const { error: stopErr } = await Promise.resolve(
+        sb.rpc('voice_admin_update_settings', { p_patch: { service_enabled: false } })
+      ).catch((err) => ({ error: err }));
+      if (stopErr && !/function .* does not exist/i.test(stopErr.message || '')) throw stopErr;
       await sb.functions.invoke('voice-token', { body: { action: 'admin_emergency_stop_all' } }).catch(() => {});
       voiceUsage.updateQuotaConfig({ service_enabled: false });
       if (voiceManager.isConnectedOrConnecting()) {
@@ -1655,14 +1666,27 @@ class VoiceUIController {
         </div>
       `;
     } else if (tab === 'whitelist') {
-      const rows = (this._adminData.users || []).map((usr) => {
+      const usersList = this._adminData.users || [];
+      const rows = usersList.map((usr) => {
         const suspended = usr.suspended_until && new Date(usr.suspended_until).getTime() > Date.now();
         const statusTxt = usr.role === 'super_admin'
           ? '超级管理员'
           : (suspended ? '已暂停权限' : (usr.allowed ? '白名单已授权' : '未授权普通用户'));
+        let createdLabel = '';
+        if (usr.created_at) {
+          const dt = new Date(usr.created_at);
+          if (!Number.isNaN(dt.getTime())) {
+            createdLabel = dt.toLocaleString('zh-CN', {
+              year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+            });
+          }
+        }
         return `
           <tr>
-            <td><strong>${esc(usr.display_name || '玩家')}</strong></td>
+            <td>
+              <strong>${esc(usr.display_name || '玩家')}</strong>
+              ${createdLabel ? `<div style="font-size:11px;color:var(--vc-text-muted);margin-top:2px;">注册于 ${esc(createdLabel)}</div>` : ''}
+            </td>
             <td>${esc(statusTxt)}</td>
             <td>
               ${usr.role === 'super_admin' ? '<span style="color:var(--vc-speak);">永久允许</span>' : `
@@ -1681,6 +1705,12 @@ class VoiceUIController {
         `;
       }).join('');
 
+      const emptyRowHtml = this._adminData.loading
+        ? '<tr><td colspan="3" style="color:var(--vc-text-muted);">正在加载注册账号列表...</td></tr>'
+        : (this._adminData.error
+          ? `<tr><td colspan="3" style="color:var(--vc-red);">加载失败：${esc(this._adminData.error)}</td></tr>`
+          : '<tr><td colspan="3" style="color:var(--vc-text-muted);">执行数据库迁移并由站长指定管理员后可在此管理全站注册用户白名单</td></tr>');
+
       bodyHtml = `
         <div class="vc-field-group">
           <div class="vc-field-title"><span>按注册昵称添加语音白名单</span></div>
@@ -1692,10 +1722,13 @@ class VoiceUIController {
         </div>
 
         <div class="vc-field-group">
-          <div class="vc-field-title"><span>注册账号与语音权限列表</span></div>
+          <div class="vc-field-title">
+            <span>注册账号与语音权限列表${usersList.length ? `（共 ${usersList.length} 人）` : ''}</span>
+            <button type="button" class="vc-host-btn" onclick="window.voiceUI.openAdminModal('whitelist')">${VOICE_ICONS.sync}<span>刷新列表</span></button>
+          </div>
           <table class="vc-whitelist-table">
             <thead><tr><th>玩家昵称</th><th>当前语音身份</th><th>管理操作</th></tr></thead>
-            <tbody>${rows || '<tr><td colspan="3" style="color:var(--vc-text-muted);">执行数据库迁移并由站长指定管理员后可在此管理全站注册用户白名单</td></tr>'}</tbody>
+            <tbody>${rows || emptyRowHtml}</tbody>
           </table>
         </div>
       `;
