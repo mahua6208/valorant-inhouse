@@ -443,7 +443,18 @@ async function initSpyMode(ctx) {
 // ========== 在线 Lobby 房间 ==========
 let lobbyChannel = null, lobbyRoomCode = null, lobbyState = null;
 let lobbyBotBusy = false, lobbyTacticsBusy = false;
-let refereeActionBusy = false, refereeStreamShield = false;
+// 直播防窥默认始终开启：裁判进入/重连/开启新一局第一时间彻底遮蔽全部机密，绝不在直播画面闪现明文
+let refereeActionBusy = false, refereeStreamShield = true, refereeTempPeek = false;
+
+function resetRefereeShieldOnEnter() {
+  refereeStreamShield = true;
+  refereeTempPeek = false;
+  if (typeof window !== 'undefined') window._buildRefSecretStageHtml = null;
+}
+
+function isRefereeContentShielded() {
+  return refereeStreamShield && !refereeTempPeek;
+}
 
 function isReferee() {
   if (myIdentity && myIdentity.is_referee === true) return true;
@@ -553,6 +564,7 @@ async function createSpyLobby() {
   try {
     await sb.from('rooms').insert({ code: code, status: 'lobby', host_user_id: hostId, spy_state: initState });
     lobbyRoomCode = code; lobbyState = initState; myIdentity = null;
+    resetRefereeShieldOnEnter();
     subscribeSpyLobby(code); showSpyLobbyView();
     window.showToast && window.showToast('房间创建成功！', 2000);
   } catch (e) { window.showToast && window.showToast('创建失败: ' + e.message, 3000); }
@@ -588,6 +600,7 @@ async function joinSpyLobby(inputCode) {
       return;
     }
     lobbyRoomCode = code;
+    resetRefereeShieldOnEnter();
     subscribeSpyLobby(code); showSpyLobbyView();
     // 可能是中途加入：向服务端确认自己当前身份
     refreshMyIdentity();
@@ -608,6 +621,10 @@ function subscribeSpyLobby(code) {
             // 同步 rooms 表的 host_user_id 到 lobbyState，确保房主转移对所有客户端生效
             if (payload.new.host_user_id) {
               lobbyState.host_user_id = payload.new.host_user_id;
+            }
+            // 进入对局阶段的第一时间强制拉起裁判直播防窥遮罩，防止房主点发牌瞬间在裁判直播画面剧透
+            if (prevPhase !== 'playing' && lobbyState.phase === 'playing') {
+              resetRefereeShieldOnEnter();
             }
             renderSpyLobby();
             // 仅在阶段变更或 playing 尚未拉取身份时再查，避免抽英雄/Ban图时高频打身份 RPC
@@ -882,7 +899,7 @@ function renderSpyLobby() {
         '</div>' +
       '</div>' +
       (host
-        ? '<div class="spy-start-wrap"><button type="button" class="btn-spy-mode btn-tac" onclick="startLobbySpy()"' + (canStart ? '' : ' disabled') + '>加密分发内鬼身份</button><div class="spy-sub-tip">需双方阵营各至少 1 名选手；开局后裁判自动进入上帝视角控制台</div></div>'
+        ? '<div class="spy-start-wrap"><button type="button" class="btn-spy-mode btn-tac" onclick="startLobbySpy()"' + (canStart ? '' : ' disabled') + '>加密分发内鬼身份</button><div class="spy-sub-tip">需双方阵营各至少 1 名选手；开局后裁判自动进入上帝视角控制台（默认开启直播防窥遮罩，避免开播瞬间剧透）</div></div>'
         : '<div class="spy-sub-tip" style="margin-top:16px;">等待房主分配双方阵营并开始...</div>') +
       '<div style="text-align:center;margin-top:14px;"><button type="button" class="spy-setup-back" onclick="leaveLobbyRoom()">离开房间</button></div>' +
       '</div>';
@@ -1120,83 +1137,139 @@ function renderLobbyGameView() {
 
     if (refereeMe) {
       var rv = (myIdentity && myIdentity.referee_view) || null;
-      var shieldCls = refereeStreamShield ? ' is-shielded' : '';
+      var shielded = isRefereeContentShielded();
 
-      function renderRefereeSpyCard(tk) {
-        var spyName = rv ? (tk === 'A' ? rv.team_a_spy_name : rv.team_b_spy_name) : '';
-        var spyUid = rv ? (tk === 'A' ? rv.team_a_spy_id : rv.team_b_spy_id) : '';
-        var isDone = rv ? !!(tk === 'A' ? rv.spy_a_done : rv.spy_b_done) : false;
-        var penalty = rv ? (tk === 'A' ? rv.spy_a_penalty : rv.spy_b_penalty) : '';
-        var isAnnounced = rv ? !!(tk === 'A' ? rv.spy_a_announced : rv.spy_b_announced) : false;
-        var tIdx = spyName && lobbyState.tasks ? lobbyState.tasks[spyName] : null;
-        var tObj = getSpyTask(tIdx);
-        var teamTitle = tk === 'A' ? 'TEAM A · 红方内鬼' : 'TEAM B · 蓝方内鬼';
-        var teamCls = tk === 'A' ? 'team-a' : 'team-b';
-        var statusBadge = isAnnounced
-          ? '<span class="ref-state-badge is-announced">已播报生效</span>'
-          : (isDone
-            ? '<span class="ref-state-badge is-pending-delay">已完成 · 待延迟 1 回合播报</span>'
-            : '<span class="ref-state-badge is-watching">观战核验中</span>');
-
-        var controlsHtml = '';
-        if (!isDone) {
-          controlsHtml =
-            '<div class="ref-card-actions">' +
-              '<button type="button" class="btn-tac btn-tac-primary ref-btn-main" onclick="refereeMarkDone(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>确认已完成 &amp; 抽取下回合惩罚</button>' +
-            '</div>';
-        } else {
-          controlsHtml =
-            '<div class="ref-penalty-box">' +
-              '<div class="ref-penalty-head">' +
-                '<span class="ref-penalty-k">' + (tk === 'A' ? 'A 队' : 'B 队') + '全员下回合连坐惩罚</span>' +
-                '<div class="ref-penalty-mini-ops">' +
-                  '<button type="button" class="rt-btn-ghost" onclick="refereeRerollPenalty(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>换一条惩罚</button>' +
-                  '<button type="button" class="rt-btn-ghost rt-btn-danger" onclick="refereeUnmarkDone(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>撤回完成</button>' +
-                '</div>' +
-              '</div>' +
-              '<div class="ref-penalty-text">' + esc(penalty || '-') + '</div>' +
-              '<div class="ref-broadcast-preview">' + esc(buildBroadcastText(tk, penalty || '')) + '</div>' +
-            '</div>' +
-            '<div class="ref-card-actions">' +
-              (isAnnounced
-                ? '<button type="button" class="btn-tac btn-tac-secondary ref-btn-main" onclick="refereeCopyBroadcast(\'' + tk + '\')">再次复制游戏内播报话术</button>'
-                : '<button type="button" class="btn-tac btn-tac-primary ref-btn-main" onclick="refereeAnnounce(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>延迟 1 回合后：发布播报并复制话术</button>') +
-            '</div>';
+      function buildRefereeSecretStageHtml(isShieldedNow) {
+        if (!rv) {
+          return isShieldedNow
+            ? '<div class="ref-shield-stage-lock">' +
+                '<div class="ref-shield-lock-badge">LIVE STREAM SHIELD // 直播防窥已自动上锁</div>' +
+                '<div class="ref-shield-lock-title">裁判机密档案已彻底隐藏</div>' +
+                '<div class="ref-shield-lock-desc">系统正在后台加密同步红蓝内鬼与任务；开启防窥期间，页面不会渲染任何内鬼名字、红框标记或未播报惩罚，避免直播间剧透。</div>' +
+              '</div>'
+            : '<div class="spy-sub-tip" style="padding:24px 0;text-align:center;">正在从服务端鉴权拉取裁判上帝视角机密档案...</div>';
         }
 
-        return '<div class="ref-spy-card ' + teamCls + '">' +
-          '<div class="ref-spy-card-head">' +
-            '<span class="spy-team-label ' + teamCls + '">' + teamTitle + '</span>' +
-            statusBadge +
-          '</div>' +
-          '<div class="ref-secret-block' + shieldCls + '">' +
-            '<div class="ref-spy-who">' +
-              '<strong class="ref-spy-name">' + esc(spyName || '加载中...') + '</strong>' +
-              rankTagOf(spyName) +
-              agentPillByUid(spyUid) +
+        function renderRefereeSpyCard(tk) {
+          var spyName = tk === 'A' ? rv.team_a_spy_name : rv.team_b_spy_name;
+          var spyUid = tk === 'A' ? rv.team_a_spy_id : rv.team_b_spy_id;
+          var isDone = !!(tk === 'A' ? rv.spy_a_done : rv.spy_b_done);
+          var penalty = tk === 'A' ? rv.spy_a_penalty : rv.spy_b_penalty;
+          var isAnnounced = !!(tk === 'A' ? rv.spy_a_announced : rv.spy_b_announced);
+          var tIdx = spyName && lobbyState.tasks ? lobbyState.tasks[spyName] : null;
+          var tObj = getSpyTask(tIdx);
+          var teamTitle = tk === 'A' ? 'TEAM A · 红方内鬼' : 'TEAM B · 蓝方内鬼';
+          var teamCls = tk === 'A' ? 'team-a' : 'team-b';
+
+          // 防窥状态下仅展示已正式公开的播报状态，不暴露“已完成待延迟播报”，杜绝观众/窥屏提前获知进度
+          var statusBadge = isAnnounced
+            ? '<span class="ref-state-badge is-announced">已播报生效</span>'
+            : (isShieldedNow
+              ? '<span class="ref-state-badge is-shielded-badge">直播防窥隐藏中</span>'
+              : (isDone
+                ? '<span class="ref-state-badge is-pending-delay">已完成 · 待延迟 1 回合播报</span>'
+                : '<span class="ref-state-badge is-watching">观战核验中</span>'));
+
+          var secretBodyHtml = isShieldedNow
+            ? '<div class="ref-shield-placeholder">' +
+                '<div class="ref-shield-placeholder-k" translate="no">CLASSIFIED // SHIELDED</div>' +
+                '<div class="ref-shield-placeholder-t">内鬼身份与秘密任务已物理隐藏</div>' +
+                '<div class="ref-shield-placeholder-sub">长按上方「按住临时查看」或确认避开直播画面后解锁</div>' +
+              '</div>'
+            : '<div class="ref-secret-block">' +
+                '<div class="ref-spy-who">' +
+                  '<strong class="ref-spy-name">' + esc(spyName || '加载中...') + '</strong>' +
+                  rankTagOf(spyName) +
+                  agentPillByUid(spyUid) +
+                '</div>' +
+                '<div class="ref-spy-task">' +
+                  '<span class="ref-spy-task-tag">' + (tObj ? esc(tObj.title) : '任务') + '</span>' +
+                  '<span class="ref-spy-task-desc">' + (tObj ? esc(tObj.desc) : '正在同步秘密任务...') + '</span>' +
+                '</div>' +
+              '</div>';
+
+          var controlsHtml = '';
+          if (isShieldedNow) {
+            controlsHtml = isAnnounced
+              ? '<div class="ref-card-actions">' +
+                  '<button type="button" class="btn-tac btn-tac-secondary ref-btn-main" onclick="refereeCopyBroadcast(\'' + tk + '\')">再次复制游戏内播报话术</button>' +
+                '</div>'
+              : '<div class="ref-card-actions">' +
+                  '<button type="button" class="btn-tac btn-tac-secondary ref-btn-main" disabled>已开启防窥保护 · 解锁后可核验与播报</button>' +
+                '</div>';
+          } else if (!isDone) {
+            controlsHtml =
+              '<div class="ref-card-actions">' +
+                '<button type="button" class="btn-tac btn-tac-primary ref-btn-main" onclick="refereeMarkDone(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>确认已完成 &amp; 抽取下回合惩罚</button>' +
+              '</div>';
+          } else {
+            controlsHtml =
+              '<div class="ref-penalty-box">' +
+                '<div class="ref-penalty-head">' +
+                  '<span class="ref-penalty-k">' + (tk === 'A' ? 'A 队' : 'B 队') + '全员下回合连坐惩罚</span>' +
+                  '<div class="ref-penalty-mini-ops">' +
+                    '<button type="button" class="rt-btn-ghost" onclick="refereeRerollPenalty(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>换一条惩罚</button>' +
+                    '<button type="button" class="rt-btn-ghost rt-btn-danger" onclick="refereeUnmarkDone(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>撤回完成</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="ref-penalty-text">' + esc(penalty || '-') + '</div>' +
+                '<div class="ref-broadcast-preview">' + esc(buildBroadcastText(tk, penalty || '')) + '</div>' +
+              '</div>' +
+              '<div class="ref-card-actions">' +
+                (isAnnounced
+                  ? '<button type="button" class="btn-tac btn-tac-secondary ref-btn-main" onclick="refereeCopyBroadcast(\'' + tk + '\')">再次复制游戏内播报话术</button>'
+                  : '<button type="button" class="btn-tac btn-tac-primary ref-btn-main" onclick="refereeAnnounce(\'' + tk + '\')"' + (refereeActionBusy ? ' disabled' : '') + '>延迟 1 回合后：发布播报并复制话术</button>') +
+              '</div>';
+          }
+
+          return '<div class="ref-spy-card ' + teamCls + (isShieldedNow ? ' is-shielded-card' : '') + '">' +
+            '<div class="ref-spy-card-head">' +
+              '<span class="spy-team-label ' + teamCls + '">' + teamTitle + '</span>' +
+              statusBadge +
             '</div>' +
-            '<div class="ref-spy-task">' +
-              '<span class="ref-spy-task-tag">' + (tObj ? esc(tObj.title) : '任务') + '</span>' +
-              '<span class="ref-spy-task-desc">' + (tObj ? esc(tObj.desc) : '正在同步秘密任务...') + '</span>' +
-            '</div>' +
-          '</div>' +
-          controlsHtml +
-        '</div>';
+            secretBodyHtml +
+            controlsHtml +
+          '</div>';
+        }
+
+        var allPlayersMonitorHtml = isShieldedNow
+          ? '<div class="ref-shield-archive-lock">' +
+              '<span class="ref-shield-archive-k">全员监控档案已隐藏</span>' +
+              '<span class="ref-shield-archive-sub">为防止直播间通过红框位置或任务文案推理真内鬼，防窥开启时不渲染全员监控列表。</span>' +
+            '</div>'
+          : '<div class="spy-reveal-all-tasks">' +
+              (lobbyState.players || []).filter(function(p) { return p.team === 'A' || p.team === 'B'; }).map(function(p) {
+                var isSpyPlayer = (p.name === rv.team_a_spy_name || p.name === rv.team_b_spy_name);
+                var tIdx = lobbyState.tasks && lobbyState.tasks[p.name];
+                var tObj = getSpyTask(tIdx);
+                var dotCls = p.team === 'A' ? 'dot-a' : 'dot-b';
+                var botTag = (RT && RT.isBotPlayer(p)) ? ' <span class="rt-bot-badge" translate="no">BOT</span>' : '';
+                return '<div class="spy-reveal-row' + (isSpyPlayer ? ' spy-revealed-spy' : '') + '">' +
+                  '<span class="team-dot ' + dotCls + '"></span>' +
+                  '<span class="spy-reveal-row-name">' + esc(p.name) + botTag + rankTagOf(p.name) + (isSpyPlayer ? ' <span class="spy-role-pill">真内鬼</span>' : '') + '</span>' +
+                  agentPillByUid(p.user_id) +
+                  '<span class="spy-reveal-row-task">' + (tObj ? esc(formatSpyTaskFull(tObj)) : '-') + '</span>' +
+                '</div>';
+              }).join('') +
+            '</div>';
+
+        return '<div class="ref-spy-grid">' + renderRefereeSpyCard('A') + renderRefereeSpyCard('B') + '</div>' +
+          '<div class="spy-all-tasks-wrap">' +
+            '<div class="spy-all-tasks-head">全员监控档案（含全部选手特工与任务，红框为真内鬼）</div>' +
+            allPlayersMonitorHtml +
+          '</div>';
       }
 
-      var allPlayersMonitor = (lobbyState.players || []).filter(function(p) { return p.team === 'A' || p.team === 'B'; }).map(function(p) {
-        var isSpyPlayer = rv && (p.name === rv.team_a_spy_name || p.name === rv.team_b_spy_name);
-        var tIdx = lobbyState.tasks && lobbyState.tasks[p.name];
-        var tObj = getSpyTask(tIdx);
-        var dotCls = p.team === 'A' ? 'dot-a' : 'dot-b';
-        var botTag = (RT && RT.isBotPlayer(p)) ? ' <span class="rt-bot-badge" translate="no">BOT</span>' : '';
-        return '<div class="spy-reveal-row' + (isSpyPlayer ? ' spy-revealed-spy' : '') + '">' +
-          '<span class="team-dot ' + dotCls + '"></span>' +
-          '<span class="spy-reveal-row-name">' + esc(p.name) + botTag + rankTagOf(p.name) + (isSpyPlayer ? ' <span class="spy-role-pill">真内鬼</span>' : '') + '</span>' +
-          agentPillByUid(p.user_id) +
-          '<span class="spy-reveal-row-task">' + (tObj ? esc(formatSpyTaskFull(tObj)) : '-') + '</span>' +
-        '</div>';
-      }).join('');
+      // 将构建器挂载到内部引用，供“按住临时查看”原地替换 #refSecretStage（不销毁按住的按钮 DOM）
+      window._buildRefSecretStageHtml = buildRefereeSecretStageHtml;
+
+      var shieldStatusStrip = shielded
+        ? '<div class="ref-shield-banner is-protected" id="refShieldBanner">' +
+            '<strong>直播防窥保护已自动开启：</strong>内鬼身份、红框标记与未播报进度均已彻底隐藏。可长按上方「按住临时查看」（松手即遮），或确认已避开直播画面后点击「解锁常显」。切走标签页时将自动重新上锁。' +
+          '</div>'
+        : '<div class="ref-shield-banner is-exposed" id="refShieldBanner">' +
+            '<strong>⚠️ 直播防窥当前已关闭（机密可见）：</strong>请确认本窗口未处于直播/共享屏幕画面中！完成查看或操作后请及时点击「立即重新遮盖」。' +
+          '</div>';
 
       el.innerHTML = codeHtml +
         mapBannerPlaying +
@@ -1209,22 +1282,24 @@ function renderLobbyGameView() {
               '<div class="ref-console-title">裁判上帝视角控制台</div>' +
             '</div>' +
             '<div class="ref-console-head-ops">' +
-              '<button type="button" class="btn-tac-sm' + (refereeStreamShield ? ' ref-shield-active' : '') + '" onclick="toggleRefereeShield()">' +
-                (refereeStreamShield ? '已开启直播防窥（点击显示）' : '直播防窥遮罩') +
+              (refereeStreamShield
+                ? '<button type="button" class="btn-tac-sm ref-peek-btn" id="btnRefTempPeek" ' +
+                    'onpointerdown="startRefereePeek(event)" ontouchstart="startRefereePeek(event)" ' +
+                    'onpointerleave="endRefereePeek()" oncontextmenu="return false">' +
+                    '按住临时查看' +
+                  '</button>'
+                : '') +
+              '<button type="button" class="btn-tac-sm' + (refereeStreamShield ? ' ref-shield-active' : ' ref-shield-exposed') + '" onclick="toggleRefereeShield()">' +
+                (refereeStreamShield ? '防窥已开启 · 解锁常显' : '机密可见 · 立即重新遮盖') +
               '</button>' +
               '<button type="button" class="btn-tac-sm" onclick="openRuleLibraryModal(\'penalty\')">查看局内处罚池</button>' +
             '</div>' +
           '</div>' +
+          shieldStatusStrip +
           '<div class="ref-workflow-banner">' +
             '<strong>裁判播报流程：</strong>① ' + esc(getSpyRuleNote()) + ' → ② 观战确认内鬼完成任务后点击「确认完成 &amp; 抽惩罚」（此时不向选手剧透）→ ③ <strong>延迟 1 回合</strong>后点击「发布播报并复制话术」粘贴至游戏公屏，该队全员下回合连坐执行。' +
           '</div>' +
-          (rv
-            ? '<div class="ref-spy-grid">' + renderRefereeSpyCard('A') + renderRefereeSpyCard('B') + '</div>' +
-              '<div class="spy-all-tasks-wrap">' +
-                '<div class="spy-all-tasks-head">全员监控档案（含全部选手特工与任务，红框为真内鬼）</div>' +
-                '<div class="spy-reveal-all-tasks ref-secret-block' + shieldCls + '">' + allPlayersMonitor + '</div>' +
-              '</div>'
-            : '<div class="spy-sub-tip" style="padding:24px 0;text-align:center;">正在从服务端鉴权拉取裁判上帝视角机密档案...</div>') +
+          '<div id="refSecretStage">' + buildRefereeSecretStageHtml(shielded) + '</div>' +
           '<div class="ref-console-footer">' +
             '<button type="button" class="btn-spy-mode btn-tac" onclick="lobbyRevealSpies()">赛后解密并揭晓内鬼</button>' +
             renderHostTransferInline() +
@@ -1577,6 +1652,8 @@ async function startLobbySpy() {
       window.showToast && window.showToast('开始失败: ' + (result.error.message || '未知错误'), 3000);
       return;
     }
+    // 分发成功后第一时间确保裁判台处于直播防窥遮罩状态，绝不在点击后瞬间明文露底
+    resetRefereeShieldOnEnter();
     lobbyState = result.data;
     renderSpyLobby();
     // 内鬼身份已由服务端写入独立表，此刻立即确认自己是否内鬼
@@ -1586,6 +1663,7 @@ async function startLobbySpy() {
 
 async function lobbyRevealSpies() {
   if (!lobbyState || (!isHost() && !isReferee()) || !lobbyRoomCode) return;
+  if (!confirm('确定现在解密并揭晓全员内鬼身份吗？揭晓后所有选手都将立即看到真内鬼与任务！')) return;
   try {
     var sb = await getSupabase();
     var result = await sb.rpc('lobby_reveal_spy', { p_code: lobbyRoomCode });
@@ -1703,9 +1781,59 @@ function refereeCopyBroadcast(teamKey) {
   copyTextSafe(buildBroadcastText(teamKey, pen), '游戏内播报话术已复制！');
 }
 
+function startRefereePeek(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  if (!refereeStreamShield || refereeTempPeek) return;
+  refereeTempPeek = true;
+  var stage = document.getElementById('refSecretStage');
+  if (stage && typeof window._buildRefSecretStageHtml === 'function') {
+    stage.innerHTML = window._buildRefSecretStageHtml(false);
+  }
+  var btn = document.getElementById('btnRefTempPeek');
+  if (btn) btn.classList.add('is-peeking');
+}
+
+function endRefereePeek() {
+  if (!refereeTempPeek) return;
+  refereeTempPeek = false;
+  var stage = document.getElementById('refSecretStage');
+  if (stage && typeof window._buildRefSecretStageHtml === 'function') {
+    stage.innerHTML = window._buildRefSecretStageHtml(isRefereeContentShielded());
+  }
+  var btn = document.getElementById('btnRefTempPeek');
+  if (btn) btn.classList.remove('is-peeking');
+}
+
 function toggleRefereeShield() {
-  refereeStreamShield = !refereeStreamShield;
+  if (refereeStreamShield) {
+    if (!confirm('当前处于直播防窥保护中。\n确认已避开直播 / 共享屏幕画面并常显内鬼机密吗？（若只需扫一眼，可点「取消」后长按左侧「按住临时查看」）')) {
+      return;
+    }
+    refereeStreamShield = false;
+    refereeTempPeek = false;
+  } else {
+    refereeStreamShield = true;
+    refereeTempPeek = false;
+  }
   renderSpyLobby();
+}
+
+// 绑定全局安全回收：松手立即结束临时偷看；切到后台标签页时自动重新上锁防忘关
+if (typeof window !== 'undefined' && !window.__spyRefShieldListenersBound) {
+  window.__spyRefShieldListenersBound = true;
+  ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel', 'blur'].forEach(function(evt) {
+    window.addEventListener(evt, function() { endRefereePeek(); }, true);
+  });
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden && (!refereeStreamShield || refereeTempPeek)) {
+        resetRefereeShieldOnEnter();
+        if (lobbyState && lobbyState.phase === 'playing' && isReferee()) {
+          renderSpyLobby();
+        }
+      }
+    });
+  }
 }
 
 async function resetLobbySpy() {
@@ -1717,6 +1845,7 @@ async function resetLobbySpy() {
       window.showToast && window.showToast('重置失败: ' + (result.error.message || '未知错误'), 3000);
       return;
     }
+    resetRefereeShieldOnEnter();
     lobbyState = result.data;
     renderSpyLobby();
     // 重置后服务端已清空身份记录，本地也必须清，否则会残留上一局的内鬼身份
@@ -1739,7 +1868,7 @@ async function leaveLobbyRoom() {
   }
   if (lobbyChannel) { lobbyChannel.unsubscribe(); lobbyChannel = null; }
   lobbyRoomCode = null; lobbyState = null; myIdentity = null;
-  refereeStreamShield = false;
+  resetRefereeShieldOnEnter();
   if (window.voiceManager && typeof window.voiceManager.unbindRoomContext === 'function') {
     window.voiceManager.unbindRoomContext();
   }
@@ -1808,6 +1937,8 @@ window.refereeUnmarkDone = refereeUnmarkDone;
 window.refereeAnnounce = refereeAnnounce;
 window.refereeCopyBroadcast = refereeCopyBroadcast;
 window.toggleRefereeShield = toggleRefereeShield;
+window.startRefereePeek = startRefereePeek;
+window.endRefereePeek = endRefereePeek;
 window.spyDrawMap = spyDrawMap;
 window.spyToggleLobbyBanDrawer = spyToggleLobbyBanDrawer;
 window.spyTogglePlayingBanDrawer = spyTogglePlayingBanDrawer;
@@ -1845,6 +1976,7 @@ window.resetSpyIdentity = function() {
   spyTeamA = []; spyTeamB = []; spyState = null;
   lobbyRoomCode = null; lobbyState = null;
   myIdentity = null;
+  resetRefereeShieldOnEnter();
   if (window.voiceManager && typeof window.voiceManager.unbindRoomContext === 'function') {
     window.voiceManager.unbindRoomContext();
   }

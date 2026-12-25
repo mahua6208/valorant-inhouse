@@ -4063,6 +4063,101 @@ body.modal-open { overflow: hidden; }
   border-color: #7C3AED !important;
   color: #FFFFFF !important;
 }
+.ref-shield-exposed {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #FFFFFF !important;
+}
+.ref-peek-btn {
+  border-color: rgba(139, 92, 246, 0.55) !important;
+  color: #7C3AED !important;
+  background: rgba(139, 92, 246, 0.10) !important;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.theme-dark .ref-peek-btn {
+  color: #C4B5FD !important;
+  background: rgba(139, 92, 246, 0.18) !important;
+}
+.ref-peek-btn.is-peeking {
+  background: #6D28D9 !important;
+  border-color: #6D28D9 !important;
+  color: #FFFFFF !important;
+}
+.ref-shield-banner {
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  border: 1px solid transparent;
+}
+.ref-shield-banner.is-protected {
+  background: rgba(124, 58, 237, 0.10);
+  border-color: rgba(124, 58, 237, 0.36);
+  border-left: 3px solid #7C3AED;
+  color: var(--text-primary);
+}
+.ref-shield-banner.is-exposed {
+  background: rgba(255, 70, 85, 0.10);
+  border-color: rgba(255, 70, 85, 0.42);
+  border-left: 3px solid var(--accent);
+  color: var(--text-primary);
+}
+.ref-state-badge.is-shielded-badge {
+  color: #7C3AED;
+  border-color: rgba(124, 58, 237, 0.38);
+  background: rgba(124, 58, 237, 0.10);
+}
+.theme-dark .ref-state-badge.is-shielded-badge {
+  color: #C4B5FD;
+  background: rgba(139, 92, 246, 0.18);
+}
+.ref-shield-placeholder,
+.ref-shield-stage-lock,
+.ref-shield-archive-lock {
+  padding: 20px 16px;
+  background: var(--bg-panel);
+  border: 1px dashed rgba(124, 58, 237, 0.48);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  user-select: none;
+}
+.ref-shield-stage-lock {
+  padding: 28px 20px;
+  margin-bottom: 12px;
+}
+.ref-shield-lock-badge,
+.ref-shield-placeholder-k {
+  font-family: var(--font-tech);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  color: #7C3AED;
+}
+.theme-dark .ref-shield-lock-badge,
+.theme-dark .ref-shield-placeholder-k {
+  color: #C4B5FD;
+}
+.ref-shield-lock-title,
+.ref-shield-placeholder-t,
+.ref-shield-archive-k {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.ref-shield-lock-desc,
+.ref-shield-placeholder-sub,
+.ref-shield-archive-sub {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  max-width: 560px;
+}
 .ref-workflow-banner {
   padding: 11px 14px;
   margin-bottom: 16px;
