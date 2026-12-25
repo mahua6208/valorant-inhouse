@@ -774,10 +774,20 @@
 
 .vc-vol-slider {
   flex: 1;
-  height: 4px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
   accent-color: var(--vc-speak);
-  cursor: pointer;
+  cursor: grab;
   min-width: 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.vc-vol-slider:active {
+  cursor: grabbing;
 }
 
 .vc-vol-pct {

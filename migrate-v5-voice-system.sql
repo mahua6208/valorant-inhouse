@@ -26,8 +26,8 @@ CREATE TABLE IF NOT EXISTS public.voice_admin_settings (
   critical_threshold    integer NOT NULL DEFAULT 90 CHECK (critical_threshold BETWEEN 1 AND 100),
   hard_stop_threshold   integer NOT NULL DEFAULT 95 CHECK (hard_stop_threshold BETWEEN 1 AND 100),
   paid_budget           numeric(10, 2) NOT NULL DEFAULT 0.00 CHECK (paid_budget >= 0),
-  max_concurrent_rooms  integer NOT NULL DEFAULT 1 CHECK (max_concurrent_rooms >= 1),
-  max_concurrent_users  integer NOT NULL DEFAULT 10 CHECK (max_concurrent_users >= 1),
+  max_concurrent_rooms  integer NOT NULL DEFAULT 3 CHECK (max_concurrent_rooms >= 1),
+  max_concurrent_users  integer NOT NULL DEFAULT 15 CHECK (max_concurrent_users >= 1),
   token_ttl_seconds     integer NOT NULL DEFAULT 600 CHECK (token_ttl_seconds BETWEEN 120 AND 86400),
   updated_by            uuid,
   updated_at            timestamptz NOT NULL DEFAULT now()

@@ -55,6 +55,11 @@ class VoiceUIController {
     this._backdropEl = null;
     this._settingsModalEl = null;
     this._adminModalEl = null;
+
+    // 滑块拖动保护：按住滑块拖动期间阻止 innerHTML 重建打断拖拽，松手后立即补绘最新快照
+    this._activeSliderEl = null;
+    this._pendingRenderSnap = null;
+    this._suppressSliderRerender = false;
   }
 
   init() {
@@ -224,11 +229,83 @@ class VoiceUIController {
         if (this._drawerOpen) this.toggleMobileDrawer(false);
       }
     });
+
+    const endSliderDrag = () => this.endSliderDrag();
+    window.addEventListener('pointerup', endSliderDrag, true);
+    window.addEventListener('pointercancel', endSliderDrag, true);
+    window.addEventListener('mouseup', endSliderDrag, true);
+    window.addEventListener('touchend', endSliderDrag, true);
+    window.addEventListener('touchcancel', endSliderDrag, true);
+  }
+
+  beginSliderDrag(el) {
+    this._activeSliderEl = el || true;
+  }
+
+  endSliderDrag() {
+    if (!this._activeSliderEl) return;
+    this._activeSliderEl = null;
+    if (this._pendingRenderSnap) {
+      const pending = this._pendingRenderSnap;
+      this._pendingRenderSnap = null;
+      this.renderAll(pending);
+    }
+  }
+
+  onPlayerVolumeInput(uid, val, inputEl) {
+    const numVal = Number(val);
+    if (!Number.isFinite(numVal)) return;
+    this._suppressSliderRerender = true;
+    try {
+      if (numVal > 0 && voiceSettings.isUserLocallyMuted(uid)) {
+        voiceSettings.setUserLocallyMuted(uid, false);
+      }
+      voiceManager.setPlayerLocalVolume(uid, numVal);
+      const selector = `.vc-vol-slider[data-vc-vol-uid="${cssEsc(uid)}"]`;
+      document.querySelectorAll(selector).forEach((el) => {
+        if (el !== inputEl) el.value = String(numVal);
+        const pctEl = el.nextElementSibling;
+        if (pctEl && pctEl.classList.contains('vc-vol-pct')) {
+          pctEl.textContent = `${numVal}%`;
+        }
+        const muteBtn = el.previousElementSibling;
+        if (numVal > 0 && muteBtn && muteBtn.classList.contains('vc-mini-op-btn')) {
+          muteBtn.classList.remove('is-muted');
+          muteBtn.innerHTML = VOICE_ICONS.volume;
+        }
+      });
+    } finally {
+      this._suppressSliderRerender = false;
+    }
+  }
+
+  onSettingSliderInput(key, val, inputEl) {
+    const numVal = Number(val);
+    if (!Number.isFinite(numVal)) return;
+    this._suppressSliderRerender = true;
+    try {
+      if (inputEl && inputEl.parentElement) {
+        const valSpan = inputEl.parentElement.querySelector('.vc-field-title span:last-child');
+        if (valSpan) valSpan.textContent = `${numVal}%`;
+      }
+      if (key === 'vadThreshold' && this._settingsModalEl) {
+        const mark = this._settingsModalEl.querySelector('.vc-level-threshold-mark');
+        if (mark) mark.style.left = `${numVal}%`;
+      }
+      voiceSettings.update({ [key]: numVal });
+    } finally {
+      this._suppressSliderRerender = false;
+    }
   }
 
   // ========== 主渲染协调 ==========
   renderAll(snap) {
     if (!this._mounted || !snap) return;
+    if (this._suppressSliderRerender) return;
+    if (this._activeSliderEl) {
+      this._pendingRenderSnap = snap;
+      return;
+    }
     this._dockSidebarToActiveShell(snap);
     this._renderSidebar(snap);
     this._renderBottomBar(snap);
@@ -282,6 +359,11 @@ class VoiceUIController {
   // ========== 右侧语音中心主面板渲染 ==========
   _renderSidebar(snap) {
     if (!this._sidebarEl) return;
+    if (this._suppressSliderRerender) return;
+    if (this._activeSliderEl) {
+      this._pendingRenderSnap = snap;
+      return;
+    }
     if (!snap.room || !snap.room.active) {
       this._sidebarEl.innerHTML = '';
       return;
@@ -592,9 +674,12 @@ class VoiceUIController {
               onclick="window.voiceManager.togglePlayerLocalMute('${esc(uid)}')">
               ${p.locallyMuted ? VOICE_ICONS.volumeMute : VOICE_ICONS.volume}
             </button>
-            <input type="range" class="vc-vol-slider" min="0" max="${maxVol}" value="${p.locallyMuted ? 0 : p.localVolume}"
+            <input type="range" class="vc-vol-slider" data-vc-vol-uid="${esc(uid)}" min="0" max="${maxVol}" value="${p.locallyMuted ? 0 : p.localVolume}"
               aria-label="调节 ${esc(p.name)} 的音量"
-              oninput="this.nextElementSibling.textContent=this.value+'%';window.voiceManager.setPlayerLocalVolume('${esc(uid)}', Number(this.value))">
+              onpointerdown="window.voiceUI.beginSliderDrag(this)"
+              ontouchstart="window.voiceUI.beginSliderDrag(this)"
+              oninput="window.voiceUI.onPlayerVolumeInput('${esc(uid)}', Number(this.value), this)"
+              onchange="window.voiceUI.onPlayerVolumeInput('${esc(uid)}', Number(this.value), this)">
             <span class="vc-vol-pct">${p.locallyMuted ? '静音' : (p.localVolume + '%')}</span>
 
             ${showHostBtns ? `
@@ -1088,6 +1173,11 @@ class VoiceUIController {
 
   _renderSettingsModal(snap) {
     if (!this._settingsModalEl || !this._settingsOpen) return;
+    if (this._suppressSliderRerender) return;
+    if (this._activeSliderEl) {
+      this._pendingRenderSnap = snap;
+      return;
+    }
     const s = snap.settings;
     const tab = this._settingsTab;
     const tabs = [
@@ -1133,7 +1223,10 @@ class VoiceUIController {
             <span>${s.inputVolume}%</span>
           </div>
           <input type="range" class="vc-vol-slider" min="0" max="150" value="${s.inputVolume}"
-            oninput="this.parentElement.querySelector('.vc-field-title span:last-child').textContent=this.value+'%';window.voiceUI.updateSetting('inputVolume', Number(this.value))">
+            onpointerdown="window.voiceUI.beginSliderDrag(this)"
+            ontouchstart="window.voiceUI.beginSliderDrag(this)"
+            oninput="window.voiceUI.onSettingSliderInput('inputVolume', Number(this.value), this)"
+            onchange="window.voiceUI.onSettingSliderInput('inputVolume', Number(this.value), this)">
         </div>
 
         <div class="vc-field-group">
@@ -1148,7 +1241,10 @@ class VoiceUIController {
             <div style="margin-top:8px;">
               <div class="vc-field-title"><span>语音激活灵敏度阈值（过滤鼠标键盘敲击声）</span><span>${s.vadThreshold}%</span></div>
               <input type="range" class="vc-vol-slider" min="5" max="80" value="${s.vadThreshold}"
-                oninput="window.voiceUI.updateSetting('vadThreshold', Number(this.value))">
+                onpointerdown="window.voiceUI.beginSliderDrag(this)"
+                ontouchstart="window.voiceUI.beginSliderDrag(this)"
+                oninput="window.voiceUI.onSettingSliderInput('vadThreshold', Number(this.value), this)"
+                onchange="window.voiceUI.onSettingSliderInput('vadThreshold', Number(this.value), this)">
             </div>
           ` : ''}
 
@@ -1196,7 +1292,10 @@ class VoiceUIController {
             <span>${s.masterOutputVolume}%</span>
           </div>
           <input type="range" class="vc-vol-slider" min="0" max="100" value="${s.masterOutputVolume}"
-            oninput="this.parentElement.querySelector('.vc-field-title span:last-child').textContent=this.value+'%';window.voiceUI.updateSetting('masterOutputVolume', Number(this.value))">
+            onpointerdown="window.voiceUI.beginSliderDrag(this)"
+            ontouchstart="window.voiceUI.beginSliderDrag(this)"
+            oninput="window.voiceUI.onSettingSliderInput('masterOutputVolume', Number(this.value), this)"
+            onchange="window.voiceUI.onSettingSliderInput('masterOutputVolume', Number(this.value), this)">
 
           <label class="vc-check-item" style="margin-top:6px;">
             <input type="checkbox" ${s.enableSafeBoost ? 'checked' : ''} onchange="window.voiceUI.updateSetting('enableSafeBoost', this.checked)">
@@ -1213,8 +1312,11 @@ class VoiceUIController {
                   <button type="button" class="vc-mini-op-btn${p.locallyMuted ? ' is-muted' : ''}" onclick="window.voiceManager.togglePlayerLocalMute('${esc(p.user_id)}')">
                     ${p.locallyMuted ? VOICE_ICONS.volumeMute : VOICE_ICONS.volume}
                   </button>
-                  <input type="range" class="vc-vol-slider" min="0" max="${maxVol}" value="${p.locallyMuted ? 0 : p.localVolume}"
-                    oninput="this.nextElementSibling.textContent=this.value+'%';window.voiceManager.setPlayerLocalVolume('${esc(p.user_id)}', Number(this.value))">
+                  <input type="range" class="vc-vol-slider" data-vc-vol-uid="${esc(p.user_id)}" min="0" max="${maxVol}" value="${p.locallyMuted ? 0 : p.localVolume}"
+                    onpointerdown="window.voiceUI.beginSliderDrag(this)"
+                    ontouchstart="window.voiceUI.beginSliderDrag(this)"
+                    oninput="window.voiceUI.onPlayerVolumeInput('${esc(p.user_id)}', Number(this.value), this)"
+                    onchange="window.voiceUI.onPlayerVolumeInput('${esc(p.user_id)}', Number(this.value), this)">
                   <span class="vc-vol-pct">${p.locallyMuted ? '静音' : (p.localVolume + '%')}</span>
                 </div>
               `).join('')
@@ -1434,8 +1536,8 @@ class VoiceUIController {
     const warnTh = Number(document.getElementById('vcAdmWarn')?.value || 80);
     const critTh = Number(document.getElementById('vcAdmCrit')?.value || 90);
     const stopTh = Number(document.getElementById('vcAdmStop')?.value || 95);
-    const maxRooms = Number(document.getElementById('vcAdmMaxRooms')?.value || 1);
-    const maxUsers = Number(document.getElementById('vcAdmMaxUsers')?.value || 10);
+    const maxRooms = Number(document.getElementById('vcAdmMaxRooms')?.value || 3);
+    const maxUsers = Number(document.getElementById('vcAdmMaxUsers')?.value || 15);
     const svcOn = !!document.getElementById('vcAdmSvcEnabled')?.checked;
     const wlOn = !!document.getElementById('vcAdmWlEnforced')?.checked;
 

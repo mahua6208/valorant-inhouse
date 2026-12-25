@@ -86,8 +86,8 @@ export class VoiceUsageTracker {
       criticalThreshold: Number(cfg.critical_threshold ?? cfg.criticalThreshold ?? this._config.criticalThreshold) || 90,
       hardStopThreshold: Number(cfg.hard_stop_threshold ?? cfg.hardStopThreshold ?? this._config.hardStopThreshold) || 95,
       paidBudget: Number(cfg.paid_budget ?? cfg.paidBudget ?? this._config.paidBudget) || 0,
-      maxConcurrentRooms: Number(cfg.max_concurrent_rooms ?? cfg.maxConcurrentRooms ?? this._config.maxConcurrentRooms) || 1,
-      maxConcurrentUsers: Number(cfg.max_concurrent_users ?? cfg.maxConcurrentUsers ?? this._config.maxConcurrentUsers) || 10,
+      maxConcurrentRooms: Number(cfg.max_concurrent_rooms ?? cfg.maxConcurrentRooms ?? this._config.maxConcurrentRooms) || 3,
+      maxConcurrentUsers: Number(cfg.max_concurrent_users ?? cfg.maxConcurrentUsers ?? this._config.maxConcurrentUsers) || 15,
       serviceEnabled: (cfg.service_enabled ?? cfg.serviceEnabled) !== false,
       whitelistEnforced: (cfg.whitelist_enforced ?? cfg.whitelistEnforced) !== false
     };

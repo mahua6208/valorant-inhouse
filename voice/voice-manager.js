@@ -860,6 +860,9 @@ export class VoiceManager {
   }
 
   setPlayerLocalVolume(targetUserId, volume) {
+    if (Number(volume) > 0 && voiceSettings.isUserLocallyMuted(targetUserId)) {
+      voiceSettings.setUserLocallyMuted(targetUserId, false);
+    }
     voiceSettings.setUserVolume(targetUserId, volume);
   }
 

@@ -66,8 +66,8 @@ export const VOICE_DEFAULT_QUOTA = {
   criticalThreshold: 90,
   hardStopThreshold: 95,
   paidBudget: 0,
-  maxConcurrentRooms: 1,
-  maxConcurrentUsers: 10,
+  maxConcurrentRooms: 3,
+  maxConcurrentUsers: 15,
   serviceEnabled: true,
   whitelistEnforced: true
 };

@@ -602,7 +602,7 @@ serve(async (req) => {
       }, 403)
     }
 
-    // 核验 10：并发活跃逻辑房间数上限（默认 1 个网站房间）与并发在线语音人数上限（默认 10 人）
+    // 核验 10：并发活跃逻辑房间数上限（默认 3 个网站房间）与并发在线语音人数上限（默认 15 人）
     const { data: allActive } = await adminDb
       .from('voice_sessions')
       .select('id, room_code, user_id, joined_at')
@@ -615,13 +615,13 @@ serve(async (req) => {
       if (s.user_id !== userId) activeOtherUsers.add(s.user_id)
     }
 
-    if (activeOtherRooms.size >= Number(cfg.max_concurrent_rooms || 1)) {
+    if (activeOtherRooms.size >= Number(cfg.max_concurrent_rooms || 3)) {
       return jsonResp({
         success: false,
         error: `当前已有 ${activeOtherRooms.size} 个活跃内战语音房间正在使用（达到全站并发房间上限 ${cfg.max_concurrent_rooms}），请等待对方结束后开启`,
       }, 429)
     }
-    if (activeOtherUsers.size >= Number(cfg.max_concurrent_users || 10)) {
+    if (activeOtherUsers.size >= Number(cfg.max_concurrent_users || 15)) {
       return jsonResp({
         success: false,
         error: `当前在线语音人数已满 ${cfg.max_concurrent_users} 人上限`,
